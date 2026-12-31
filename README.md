@@ -16,8 +16,8 @@ This alpha targets Schedule I 0.4.9f5. Back up your save before testing.
 
 | Steam branch | Archive |
 | --- | --- |
-| Default · IL2CPP | [SamsonAI-0.1.0-alpha.1-Il2cpp.zip](packages/SamsonAI-0.1.0-alpha.1-Il2cpp.zip) |
-| Alternate · Mono | [SamsonAI-0.1.0-alpha.1-Mono.zip](packages/SamsonAI-0.1.0-alpha.1-Mono.zip) |
+| Default · IL2CPP | [SamsonAI-0.1.0-alpha.2-Il2cpp.zip](packages/SamsonAI-0.1.0-alpha.2-Il2cpp.zip) |
+| Alternate · Mono | [SamsonAI-0.1.0-alpha.2-Mono.zip](packages/SamsonAI-0.1.0-alpha.2-Mono.zip) |
 
 To update, remove the previous SamsonAI DLL before installing the new one. To uninstall, remove that DLL with the game closed. Existing deals remain native quests. Other mods may still need S1API.
 
@@ -28,9 +28,9 @@ Open **SamsonAI** on your phone. Each save starts paused. Changes take effect im
 - **Meeting location** defaults to Customer's Choice. Pick a registered point to send multiple customers there. Use the wheel or page buttons to browse. A missing point leaves the request for manual review.
 - **Preferred time** defaults to Night. The game decides whether your choice is available, including next-day windows. Next available starts with the current window and cycles forward. Manual review leaves the request in Messages. The optional limit counts outstanding player deals for that window and day. A full window leaves the offer pending.
 - **Preferred markup** ranges from 0 to 100% in five-point steps. At zero, accept the original total. At 15%, a $240 offer becomes a single $276 counteroffer for the same goods. The game can decline and **remove the offer**. SamsonAI never retries a rejection.
-- **Notifications** lets you switch scheduled deals, rejections and attention alerts independently. Choose Professional or Personality. Ordinary message notifications still arrive.
+- **Notifications** lets you switch scheduled deals, rejections and attention alerts independently. Choose Professional or Personality. By default, only SamsonAI alerts you about the orders it handles. Their texts stay in Messages. Turn on **Customer alerts** to hear from both. Other conversations keep their usual notifications.
 
-Tap **Enable assistant** when ready. Old messages stay yours. Opening a customer's conversation hands the request back to you. Pausing stops further actions, but a counter already sent can still be rejected or need manual scheduling.
+Tap **Enable assistant** when ready. Old messages stay yours. You can watch a negotiation in Messages. Selecting a reply hands the request back to you. Pausing stops further actions, but a counter already sent can still be rejected or need manual scheduling.
 
 ## Compatibility
 

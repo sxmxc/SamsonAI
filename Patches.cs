@@ -17,16 +17,21 @@ internal static class Patches
             new[] { typeof(ProductDefinition), typeof(int), typeof(float) }) ?? throw new MissingMethodException("SendCounteroffer");
         Reaction = AccessTools.Method(typeof(Customer), "PlayContractAcceptedReaction", Type.EmptyTypes)
             ?? throw new MissingMethodException("PlayContractAcceptedReaction");
-        void After(Type type, string name, string callback, params Type[] args)
+        void Hook(Type type, string name, string callback, bool before, params Type[] args)
         {
             var target = AccessTools.Method(type, name, args) ?? throw new MissingMethodException(type.FullName, name);
-            harmony.Patch(target, postfix: new HarmonyMethod(typeof(Patches), callback));
+            var patch = new HarmonyMethod(typeof(Patches), callback);
+            if (before) harmony.Patch(target, prefix: patch);
+            else harmony.Patch(target, postfix: patch);
         }
-        After(typeof(MSGConversation), "SetOpen", nameof(Opened), typeof(bool));
-        After(typeof(Customer), "ExpireOffer", nameof(Expired));
-        After(typeof(Customer), "EvaluateCounteroffer", nameof(Evaluated), typeof(ProductDefinition), typeof(int), typeof(float));
-        After(typeof(Customer), "TryGenerateContract", nameof(Generated), typeof(Dealer));
-        After(typeof(Customer), "OfferContract", nameof(Offered), typeof(ContractInfo));
+        Hook(typeof(MSGConversation), "ResponseChosen", nameof(Chosen), true, typeof(Response), typeof(bool));
+        Hook(typeof(MSGConversation), "RenderMessage", nameof(Rendered), false, typeof(Message));
+        Hook(typeof(MSGConversation), "SendMessage", nameof(Sending), true,
+            typeof(Message), typeof(float), typeof(bool), typeof(bool));
+        Hook(typeof(Customer), "ExpireOffer", nameof(Expired), false);
+        Hook(typeof(Customer), "TryGenerateContract", nameof(Generated), false, typeof(Dealer));
+        Hook(typeof(Customer), "NotifyPlayerOfContract", nameof(Offered), true,
+            typeof(ContractInfo), typeof(ResolvableText), typeof(bool), typeof(bool), typeof(bool));
     }
 
     private static void Generated(Customer __instance, Dealer __0, ContractInfo __result)
@@ -35,17 +40,33 @@ internal static class Patches
             Core.Guard("Checking generated request", () => Deals.Generated(__instance, __result));
     }
 
-    private static void Offered(Customer __instance, ContractInfo __0) =>
-        Core.Guard("Checking incoming request", () => Deals.Offered(__instance, __0));
-
-    private static void Opened(MSGConversation __instance, bool __0)
+    private static void Offered(Customer __instance, ContractInfo __0, bool __2, bool __3, bool __4)
     {
-        if (__0) Core.Guard("Yielding to player", () => Deals.Manual(__instance));
+        if (__2 && __3 && __4) Core.Guard("Checking incoming request", () => Deals.Offered(__instance, __0));
+    }
+
+    // FishNet calls SendMessage again with network=false on each peer. Change
+    // only the local presentation flag, never the outbound RPC or the message.
+    private static void Sending(MSGConversation __instance, Message __0, ref bool __2, bool __3)
+    {
+        if (__3 || !__2 || !Deals.Processing) return;
+        try
+        {
+            if (Deals.QuietMessage(__instance, __0)) __2 = false;
+        }
+        catch (Exception error) { Core.Warn("Keeping normal customer alerts", error); }
+    }
+
+    private static void Chosen(MSGConversation __instance)
+    {
+        if (Deals.Processing) Core.Guard("Yielding to player", () => Deals.Manual(__instance));
+    }
+
+    private static void Rendered(MSGConversation __instance, Message __0)
+    {
+        if (Deals.Processing) Core.Guard("Checking customer reply", () => Deals.Reply(__instance, __0));
     }
 
     private static void Expired(Customer __instance) =>
         Core.Guard("Expiring request", () => Deals.Expire(__instance));
-
-    private static void Evaluated(Customer __instance, ProductDefinition __0, int __1, float __2, bool __result) =>
-        Core.Guard("Checking counteroffer", () => Deals.Answer(__instance, __0, __1, __2, __result));
 }

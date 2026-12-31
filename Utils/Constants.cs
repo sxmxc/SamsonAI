@@ -3,7 +3,7 @@ namespace SamsonAI.Utils
     public static partial class Constants
     {
         public const string ModName = "SamsonAI";
-        public const string ModAuthor = "sxmxc";
+        public const string ModAuthor = "Voidmoose";
         public const string ModDescription = "Artificial intelligence. Questionable employment.";
 
         public const string PreferencesCategory = ModName;

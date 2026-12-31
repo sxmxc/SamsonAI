@@ -8,7 +8,6 @@ using ScheduleOne.GameTime;
 using ScheduleOne.Messaging;
 using ScheduleOne.Product;
 using ScheduleOne.Quests;
-using ScheduleOne.UI.Phone;
 using ScheduleOne.UI.Phone.Messages;
 using UnityEngine;
 
@@ -27,6 +26,7 @@ internal sealed class Deals
     private readonly float original;
     private readonly Progress progress = new();
     private int reservedEnd = -1;
+    private bool quiet;
 
     internal static bool Host => Core.Loaded && InstanceFinder.IsServer;
     internal static bool Processing => pending.Count > 0;
@@ -88,7 +88,12 @@ internal sealed class Deals
     internal static void Manual(MSGConversation chat)
     {
         foreach (var deal in pending.Values)
-            if (deal.chat == chat) deal.progress.Pause();
+        {
+            if (deal.chat != chat) continue;
+            Core.Trace($"Manual reply selected for {deal.id}");
+            pending.Remove(deal.id);
+            return;
+        }
     }
 
     internal static void Expire(Customer customer)
@@ -98,13 +103,38 @@ internal sealed class Deals
         pending.Remove(customer.NPC.ID);
     }
 
-    internal static void Answer(Customer customer, ProductDefinition item, int count, float price, bool accepted)
+    private static string DialogueKey(Message message)
     {
-        if (!Host || customer.NPC == null || !pending.TryGetValue(customer.NPC.ID, out var deal) ||
-            customer != deal.owner || customer.OfferedContractInfo != deal.offer ||
-            item.ID != deal.product || count != deal.quantity || !deal.progress.Answer(price, accepted)) return;
-        Core.Trace($"{deal.id} evaluated ${price}, accepted = {accepted}");
-        // The native evaluation caller clears the offer or creates delayed schedule responses.
+        if (message.Sender != Message.ESenderType.Other) return "";
+        var arg = message._resolvableText?._template;
+        return arg is not null && arg.Type == EResolverType.NPCDialogue ? arg.GetString(0) : "";
+    }
+
+    internal static bool QuietMessage(MSGConversation conversation, Message message)
+    {
+        if (!Enabled || Prefs.CustomerAlerts) return false;
+        foreach (var deal in pending.Values)
+        {
+            if (deal.chat != conversation || deal.owner == null || !deal.owner.IsClientInitialized ||
+                deal.owner.OfferedContractInfo != deal.offer || !deal.progress.Quiet(DialogueKey(message), Prefs)) continue;
+            // notify=false also skips the inbox entry. Keep the thread available,
+            // without raising an unread prompt for a deal we're already handling.
+            if (!conversation.EntryVisible) conversation.SetEntryVisibility(true);
+            deal.quiet = true;
+            return true;
+        }
+        return false;
+    }
+
+    internal static void Reply(MSGConversation conversation, Message message)
+    {
+        if (!Host || message.Sender != Message.ESenderType.Other) return;
+        foreach (var deal in pending.Values)
+        {
+            if (deal.chat != conversation || deal.progress.State != Progress.Stage.Waiting) continue;
+            deal.progress.Reply(DialogueKey(message));
+            return;
+        }
     }
 
     private bool Current => pending.TryGetValue(id, out var active) && ReferenceEquals(active, this);
@@ -123,6 +153,7 @@ internal sealed class Deals
                 if (Step()) break;
                 if (Time.time > deadline)
                 {
+                    Core.Trace($"Timed out on {id} in {progress.State}, replies = {chat.currentResponses.Count}");
                     Attention("Check Messages for the reply.");
                     break;
                 }
@@ -134,7 +165,17 @@ internal sealed class Deals
                 break;
             }
         }
-        if (Current) pending.Remove(id);
+        if (Current)
+        {
+            pending.Remove(id);
+            if (quiet) Core.Guard("Restoring pending message", MarkPending);
+        }
+    }
+
+    private void MarkPending()
+    {
+        if (Host && owner != null && owner.OfferedContractInfo == offer && owner.CurrentContract == null &&
+            !chat.IsOpen && chat.Read) chat.SetRead(false);
     }
 
     private bool Step()
@@ -147,29 +188,38 @@ internal sealed class Deals
                 Alerts.Show(Outcome.Rejected, NotificationText.Rejected(name, progress.Price, original));
             return true;
         }
+        // Rejection clears the offer before the delayed NPC message renders.
+        if (progress.State == Progress.Stage.Waiting && owner.OfferedContractInfo == null) return false;
         if (owner.OfferedContractInfo != offer || owner.OfferedContractTime.GetMinSum() != received ||
             Clock.GetTotalMinSum() > received + Customer.OFFER_EXPIRY_TIME_MINS ||
             owner.AssignedDealer != null || owner.GetComponent<OverrideCustomerDealLocation>() != null ||
             offer.DeliveryLocationGUID != originalLocation || offer.Products.entries.Count != 1 ||
             offer.Products.entries[0].ProductID != product || offer.Products.entries[0].Quantity != quantity) return true;
 
-        if (chat.IsOpen && PlayerSingleton<Phone>.Instance.IsOpen && PlayerSingleton<MessagesApp>.Instance.isOpen)
-            progress.Pause();
-        if (progress.State == Progress.Stage.Waiting) return false;
-        bool negotiated = progress.State == Progress.Stage.Accepted;
-        if (!Enabled || progress.Paused)
-        {
-            if (negotiated) Attention("Counter accepted. Schedule manually.");
-            return true;
-        }
-        if (offer.IsCounterOffer != negotiated || offer.Payment != (negotiated ? progress.Price : original)) return true;
-        if (!chat.AreResponsesActive || chat.responseContainer == null || !chat.responseContainer.gameObject.activeSelf)
-            return false;
+        bool negotiated = progress.State == Progress.Stage.Waiting;
+        if (!negotiated && (!Enabled || progress.Paused)) return true;
+        if (!chat.AreResponsesActive) return false;
         var accept = chat.GetResponse("ACCEPT_CONTRACT");
-        if (accept == null || chat.GetResponse("REJECT_CONTRACT") == null ||
-            chat.currentResponses.Count != (negotiated ? 2 : 3) ||
-            !negotiated && chat.GetResponse("COUNTEROFFER") == null)
-            return Attention("Check the available replies.");
+        bool hasPair = accept != null && chat.GetResponse("REJECT_CONTRACT") != null;
+        bool hasCounter = chat.GetResponse("COUNTEROFFER") != null;
+        bool shown = chat.responseContainer != null && chat.responseContainer.gameObject.activeSelf;
+        if (negotiated)
+        {
+            // ShowResponses installs the two options before rendering the question.
+            // SetOpen can reveal them early, so only use visibility as a fallback
+            // for a closed conversation. Reading a message is not a manual choice.
+            if (!progress.ScheduleReady(offer.Payment, offer.IsCounterOffer,
+                hasPair && !hasCounter && chat.currentResponses.Count == 2, !chat.IsOpen && shown)) return false;
+            Core.Trace($"Schedule Deal ready for {id} at ${offer.Payment}");
+            if (!Enabled || progress.Paused) return Attention("Counter accepted. Schedule manually.");
+        }
+        else
+        {
+            if (offer.IsCounterOffer || offer.Payment != original) return true;
+            if (!shown) return false;
+            if (!hasPair || !hasCounter || chat.currentResponses.Count != 3)
+                return Attention("Check the available replies.");
+        }
         var app = PlayerSingleton<MessagesApp>.Instance;
         var item = Registry.GetItem<ProductDefinition>(product);
         if (item == null || item.ID != product || quantity <= 0 || !(original > 0) || float.IsInfinity(original))
@@ -205,7 +255,7 @@ internal sealed class Deals
         }
         if (progress.Commit(Enabled, Current && owner.OfferedContractInfo == offer, progress.Paused,
             Clock.GetTotalMinSum() > received + Customer.OFFER_EXPIRY_TIME_MINS))
-            Assign(destination, window, hours, accept);
+            Assign(destination, window, hours, accept!);
         return true;
     }
 

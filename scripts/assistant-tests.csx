@@ -50,11 +50,35 @@ public static class AssistantTests
         Check(Claim("a", first) && !Claim("a", first) && Claim("b", second), "one claim per customer");
         requests["a"] = second;
         Check(!Claim("a", first) && Claim("a", second), "replacement");
+        const string question = "Customer/deal_counteroffer_accepted";
+        const string declined = "Customer/deal_counteroffer_reject";
+        const string request = "Customer/deal_request";
         var a = new Progress();
         var b = new Progress();
-        Check(a.Submit(115) && !a.Submit(132) && b.Submit(115), "simultaneous counters");
-        Check(!a.Answer(125, true) && a.Answer(115, true) && !a.Answer(115, true), "one matched reply");
-        Check(b.Answer(115, false) && !b.Answer(115, false), "one rejection notification");
+        var alerts = new Preferences();
+        Check(!a.Quiet(request, alerts), "disabled leaves alerts alone");
+        alerts.Enabled = true;
+        Check(a.Quiet(request, alerts) && !a.Quiet(question, alerts), "only mute the request initially");
+        alerts.CustomerAlerts = true;
+        Check(!a.Quiet(request, alerts), "customer alert opt-in");
+        alerts.CustomerAlerts = false;
+        float price = Quote(1230, 40);
+        Check(price == 1722 && a.Submit(price) && !a.Submit(2411) && b.Submit(115), "simultaneous counters");
+        Check(a.Quiet(question, alerts) && b.Quiet(declined, alerts) && !a.Quiet(request, alerts) &&
+            !a.Quiet("Customer/deal_request_expired", alerts), "only mute matching counter replies");
+        Check(!a.ScheduleReady(1230, false, false, true), "original buttons cannot schedule a counter");
+        a.Reply("Customer/deal_request");
+        Check(!a.ScheduleReady(1722, true, true, false), "wait for the delayed question");
+        a.Reply(question);
+        Check(!a.ScheduleReady(1722, true, false, false), "wait for schedule and cancel");
+        Check(!a.ScheduleReady(1230, true, true, true) && !a.ScheduleReady(1722, false, true, true),
+            "wait for exact accepted terms");
+        Check(a.ScheduleReady(1722, true, true, false), "rendered question advances without evaluation callback");
+        a.Reply(question);
+        Check(!a.ScheduleReady(1722, true, true, true), "one matched reply");
+        b.Reply(declined);
+        b.Reply(question);
+        Check(b.State == Progress.Stage.Rejected && !b.ScheduleReady(115, true, true, true), "rejection is terminal");
         Check(!b.Commit(true, true, false, false), "no acceptance after rejection");
         Check(a.Commit(true, true, false, false) && !a.Commit(true, true, false, false), "one assignment");
         Check(!new Progress().Commit(false, true, false, false), "disabled");
@@ -64,7 +88,12 @@ public static class AssistantTests
         var paused = new Progress();
         paused.Submit(125);
         paused.Pause();
-        Check(paused.Answer(125, true) && !paused.Commit(true, true, false, false), "pause persists after resume");
+        Check(!paused.Quiet(question, alerts), "paused counter leaves customer reply visible");
+        Check(paused.ScheduleReady(125, true, true, true) && !paused.Commit(true, true, false, false), "pause persists after resume");
+        var closedPhone = new Progress();
+        closedPhone.Submit(1722);
+        Check(closedPhone.ScheduleReady(1722, true, true, true) && closedPhone.Commit(true, true, false, false),
+            "closed phone can use the delayed prompt if the render callback is missed");
 
         p.Attention = false;
         Check(p.Allows(Outcome.Scheduled) && p.Allows(Outcome.Rejected) && !p.Allows(Outcome.Attention), "categories");

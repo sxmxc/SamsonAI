@@ -22,8 +22,9 @@ Use backed-up saves with ordinary customers, products listed and orders enabled.
 
 - [ ] Paused play preserves normal messages. Enable with outstanding offers. Confirm only new eligible requests are touched. Check tutorial, forced location, dealer, supplier, special request and scripted paths.
 - [ ] At 0% observe the original total and no counter. At 15% compare the submitted total with a manual counter. Observe both acceptance and rejection. Check native XP, replies, cleared options, no retries and no restored rejection.
+- [ ] Repeat the accepted 40% counter regression with the phone closed and while viewing Messages. A $1,230 request should get one $1,722 counter. After the customer asks when, expect a time reply, one confirmation and one quest at $1,722. Repeat while pausing or clicking Schedule Deal yourself and verify manual control.
 - [ ] Receive orders while walking, driving, working and using another app. Confirm SamsonAI never opens the phone or changes the selected conversation.
-- [ ] Try closely spaced offers, identical products, repeated offers by one NPC, replacement and expiry. Open that conversation or manually accept, counter or reject before automation. Pause during a delayed reply. Check for duplicate messages and quests.
+- [ ] Try closely spaced offers, identical products, repeated offers by one NPC, replacement and expiry. Watch the conversation without choosing a response, then on separate requests manually accept, counter or reject before automation. Pause during a delayed reply. Check for duplicate messages and quests.
 - [ ] Exercise each window around the two-hour cutoff, at the exact end and just after. Cross midnight, sleep and accelerate time. Recheck after a delayed counter. Verify the actual expiry day, Next available and Manual review.
 - [ ] Set a limit of one. Check active and in-flight player deals, dealer exclusions, different days and a slot freed by completion. A full slot should leave the new request pending without a counter.
 - [ ] Check Customer's Choice, a selected point shared by several customers, and a missing point. Compare localized confirmation, quest, compass, map marker, NPC route and stand point.
@@ -32,6 +33,7 @@ Use backed-up saves with ordinary customers, products listed and orders enabled.
 ### Notifications and compatibility
 
 - [ ] Compare scheduled, declined and review alerts with actual outcomes. Check the fallback window, icon, sound, long names, professional style and occasional personality. Toggle each category independently.
+- [ ] With Customer alerts off, check for one SamsonAI success banner and no customer pop-ups for the request or question. Confirm the thread remains visible. Check rejection, manual review with attention alerts off, incoming non-deal texts and unchanged client notifications. Turn Customer alerts on and verify normal game pop-ups.
 - [ ] Test rapid notifications with the phone closed and another app visible. Check ordinary message alerts, read state and a single assistant alert per outcome.
 - [ ] Run alone, then alongside On My Terms. Manually choose a different location while another customer's deal is automated. Verify each GUID and no leftover selector state. Check vanilla and On My Terms alone as controls.
 - [ ] Run single-player, then host with a joining client. Confirm host-only controls, shared quest details, no duplicate negotiation and no broadcast of preferences. Test reconnects, disconnect during a reply and simultaneous manual handling of one offer.

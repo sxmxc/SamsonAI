@@ -260,11 +260,14 @@ public sealed class SamsonApp : PhoneApp
         Toggle("Scheduled deals", 257, Prefs.Scheduled, () => Prefs.Scheduled = !Prefs.Scheduled);
         Toggle("Rejected counters", 347, Prefs.Rejected, () => Prefs.Rejected = !Prefs.Rejected);
         Toggle("Needs attention", 437, Prefs.Attention, () => Prefs.Attention = !Prefs.Attention);
-        view.Section("TONE", 591);
-        view.Row("Style", Prefs.Personality ? "Personality" : "Professional", 665,
+        Toggle("Customer alerts", 527, Prefs.CustomerAlerts, () => Prefs.CustomerAlerts = !Prefs.CustomerAlerts);
+        view.Section("TONE", 664);
+        view.Row("Style", Prefs.Personality ? "Personality" : "Professional", 726,
             () => { Prefs.Personality = !Prefs.Personality; Notifications(); });
         view.Label(Prefs.Personality ? "A little commentary between deals.\nI'll keep it professional. Mostly." :
-            "Just the customer, terms and outcome.", 39, 777, 577, 136, 29, Soft);
-        view.Label("Customer texts still arrive normally.", 36, 1043, 583, 82, 26, Soft);
+            "Just the customer, terms and outcome.", 39, 834, 577, 136, 29, Soft);
+        view.Label(Prefs.CustomerAlerts ? "Customer texts and alerts arrive normally." :
+            "I'll mute customer alerts for orders I handle.\nThe texts stay in Messages.",
+            36, 1011, 583, 130, 26, Soft);
     }
 }

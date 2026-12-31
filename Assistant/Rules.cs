@@ -14,6 +14,7 @@ internal sealed class Preferences
     public bool Scheduled { get; set; } = true;
     public bool Rejected { get; set; } = true;
     public bool Attention { get; set; } = true;
+    public bool CustomerAlerts { get; set; }
     public bool Personality { get; set; } = true;
 
     internal void Normalize()
@@ -68,6 +69,16 @@ internal sealed class Progress
     internal Stage State { get; private set; }
     internal float Price { get; private set; }
     internal bool Paused { get; private set; }
+    private bool askedWhen;
+    private const string AcceptedKey = "Customer/deal_counteroffer_accepted";
+    private const string RejectedKey = "Customer/deal_counteroffer_reject";
+
+    internal bool Quiet(string key, Preferences prefs)
+    {
+        if (Paused || !prefs.Enabled || prefs.CustomerAlerts) return false;
+        if (State == Stage.New) return key == "Customer/deal_request";
+        return State == Stage.Waiting && (key == AcceptedKey || key == RejectedKey);
+    }
 
     internal static bool Claim<T>(System.Collections.Generic.Dictionary<string, T> generated,
         string id, T offer, Func<T, T, bool> same)
@@ -84,10 +95,20 @@ internal sealed class Progress
         return true;
     }
 
-    internal bool Answer(float price, bool accepted)
+    // The customer asks for a time after accepting the price. Game dialogue
+    // keys are stable across languages. A price decision alone isn't a prompt.
+    internal void Reply(string key)
     {
-        if (State != Stage.Waiting || price != Price) return false;
-        State = accepted ? Stage.Accepted : Stage.Rejected;
+        if (State != Stage.Waiting || askedWhen) return;
+        if (key == AcceptedKey) askedWhen = true;
+        if (key == RejectedKey) State = Stage.Rejected;
+    }
+
+    internal bool ScheduleReady(float payment, bool counterAccepted, bool scheduleAndCancel, bool delayedChoicesShown)
+    {
+        if (State != Stage.Waiting || payment != Price || !counterAccepted || !scheduleAndCancel ||
+            !(askedWhen || delayedChoicesShown)) return false;
+        State = Stage.Accepted;
         return true;
     }
 
