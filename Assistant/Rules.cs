@@ -15,7 +15,6 @@ internal sealed class Preferences
     public bool Rejected { get; set; } = true;
     public bool Attention { get; set; } = true;
     public bool CustomerAlerts { get; set; }
-    public bool Personality { get; set; } = true;
 
     internal void Normalize()
     {
@@ -148,19 +147,10 @@ internal sealed class Progress
 
 internal enum Outcome { Scheduled, Rejected, Attention }
 
-internal sealed class NotificationText
+internal static class NotificationText
 {
-    private int count;
-    private int phrase;
-    private static readonly string[] Aside = { "You're up, boss.", "Paperwork handled.", "Try to show up." };
-
-    internal string Scheduled(string name, float price, string destination, string window, bool personality)
-    {
-        string line = $"{name} · ${price:0.##}";
-        if (personality && ++count % 3 == 0 && line.Length < 18)
-            line += "  " + Aside[phrase++ % Aside.Length];
-        return $"{line}\n{destination} · {window}";
-    }
+    internal static string Scheduled(string name, float price, string destination, string window) =>
+        $"{name} · ${price:0.##}\n{destination} · {window}";
 
     internal static string Rejected(string name, float price, float original) =>
         $"{name} declined ${price:0.##}.\nOriginal offer ${original:0.##}.";

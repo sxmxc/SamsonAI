@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-12-31
+
+- Removed the Personality and Professional styles. Scheduled notifications now always show just the customer, payment, location and time. Existing saves keep their alert settings.
+
 ## [0.1.0-alpha.4] - 2026-12-31
 
 - Wait for the host to receive its copy of a new offer before answering. This prevents a late copy from restoring rejected terms, suppressing SamsonAI's result or causing another expiry message.

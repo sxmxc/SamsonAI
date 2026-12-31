@@ -140,7 +140,7 @@ public sealed class SamsonApp : PhoneApp
         view.Action("+", 535, 895, 84, 80, Panel, () => Adjust(5), 42);
         example = view.Label("", 30, 983, 595, 57, 25, Soft);
         Adjust(0);
-        view.Row("Notifications", Prefs.Personality ? "Personality" : "Professional", 1067, Notifications);
+        view.Row("Notifications", "Manage", 1067, Notifications);
         Animate();
     }
 
@@ -254,20 +254,16 @@ public sealed class SamsonApp : PhoneApp
     private void Notifications()
     {
         StartPage(Page.Alerts, "Notifications");
-        view.Section("ALERTS", 186);
+        view.Section("SAMSONAI ALERTS", 186);
         void Toggle(string label, int y, bool state, Action change) =>
             view.Row(label, state ? "On" : "Off", y, () => { change(); Notifications(); });
         Toggle("Scheduled deals", 257, Prefs.Scheduled, () => Prefs.Scheduled = !Prefs.Scheduled);
         Toggle("Rejected counters", 347, Prefs.Rejected, () => Prefs.Rejected = !Prefs.Rejected);
         Toggle("Needs attention", 437, Prefs.Attention, () => Prefs.Attention = !Prefs.Attention);
-        Toggle("Customer alerts", 527, Prefs.CustomerAlerts, () => Prefs.CustomerAlerts = !Prefs.CustomerAlerts);
-        view.Section("TONE", 664);
-        view.Row("Style", Prefs.Personality ? "Personality" : "Professional", 726,
-            () => { Prefs.Personality = !Prefs.Personality; Notifications(); });
-        view.Label(Prefs.Personality ? "A little commentary between deals.\nI'll keep it professional. Mostly." :
-            "Just the customer, terms and outcome.", 39, 834, 577, 136, 29, Soft);
+        view.Section("MESSAGES", 574);
+        Toggle("Customer alerts", 645, Prefs.CustomerAlerts, () => Prefs.CustomerAlerts = !Prefs.CustomerAlerts);
         view.Label(Prefs.CustomerAlerts ? "Customer texts and alerts arrive normally." :
             "I'll mute customer alerts for orders I handle.\nThe texts stay in Messages.",
-            36, 1011, 583, 130, 26, Soft);
+            36, 739, 583, 130, 26, Soft);
     }
 }

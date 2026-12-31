@@ -5,15 +5,10 @@ namespace SamsonAI;
 
 internal static class Alerts
 {
-    internal static NotificationText Text { get; private set; } = new();
     internal static Outcome Last { get; private set; }
     internal static float Until { get; private set; }
 
-    internal static void Reset()
-    {
-        Text = new();
-        Until = 0;
-    }
+    internal static void Reset() => Until = 0;
 
     internal static void Show(Outcome outcome, string body)
     {

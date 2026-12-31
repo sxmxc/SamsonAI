@@ -354,7 +354,7 @@ internal sealed class Deals
         string location = S1API.Map.DeliveryLocation.GetByGuid(result.DeliveryLocation.GUID.ToString())?.Name ?? result.DeliveryLocation.Name;
         string when = Clock.GetDealWindowName(window);
         Core.Trace($"Assigned {id} for ${result.Payment} at {location}, {when}");
-        Alerts.Show(Outcome.Scheduled, Alerts.Text.Scheduled(name, result.Payment, location, when, Prefs.Personality));
+        Alerts.Show(Outcome.Scheduled, NotificationText.Scheduled(name, result.Payment, location, when));
     }
 
     private bool Attention(string reason)

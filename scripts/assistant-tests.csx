@@ -154,12 +154,10 @@ public static class AssistantTests
 
         p.Attention = false;
         Check(p.Allows(Outcome.Scheduled) && p.Allows(Outcome.Rejected) && !p.Allows(Outcome.Attention), "categories");
-        var text = new NotificationText();
-        Check(text.Scheduled("Eve", 276, "Court", "Night", false) == "Eve · $276\nCourt · Night", "actual terms");
+        for (int deal = 1; deal <= 3; deal++)
+            Check(NotificationText.Scheduled("Eve", 276, "Court", "Night") == "Eve · $276\nCourt · Night",
+                $"only deal details on notification {deal}");
         Check(NotificationText.Rejected("Eve", 276, 240) == "Eve declined $276.\nOriginal offer $240.", "rejection terms");
-        string Next() => text.Scheduled("Eve", 100, "Park", "Morning", true);
-        string regular = Next();
-        Check(regular == Next() && regular != Next(), "restrained personality");
         Console.WriteLine($"{count} assistant checks passed.");
     }
 
@@ -168,7 +166,7 @@ public static class AssistantTests
     {
         var p = (Preferences)saved;
         p.Normalize();
-        if (!p.Enabled || p.Location != "point" || p.Window != 3 || p.Markup != 15 || p.Personality ||
+        if (!p.Enabled || p.Location != "point" || p.Window != 3 || p.Markup != 15 || !p.CustomerAlerts || p.Rejected ||
             !p.Scheduled || new Preferences().Enabled) throw new Exception("Save isolation or missing defaults");
     }
 }

@@ -29,10 +29,13 @@ $tests = Get-Content -Raw "$PSScriptRoot/assistant-tests.csx"
 Add-Type -TypeDefinition ($source + $tests)
 [SamsonAI.AssistantTests]::Run()
 # Same JSON serializer family as S1API, using PowerShell's own assembly.
-$json = '{"Enabled":true,"Location":"point","Window":3,"Markup":15,"Personality":false}'
+$json = '{"Enabled":true,"Location":"point","Window":3,"Markup":15,"Personality":true,"Rejected":false,"CustomerAlerts":true}'
 $saveType = [SamsonAI.AssistantTests]::SaveType
 $restored = [Newtonsoft.Json.JsonConvert]::DeserializeObject($json, $saveType)
 [SamsonAI.AssistantTests]::Restore($restored)
+if ([Newtonsoft.Json.JsonConvert]::SerializeObject($restored) -match '"Personality"') {
+    throw 'Obsolete notification style persisted after loading a legacy save.'
+}
 Write-Host 'Preference deserialization passed.'
 if (!(Get-Command Test-Packages -ErrorAction Ignore)) { return }
 $temp = New-Item -ItemType Directory -Path "obj/test-$([guid]::NewGuid())"
