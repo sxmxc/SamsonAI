@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.1] - 2026-12-31
+
+- Start the 1.0.0 alpha series with the same gameplay and save settings as 0.1.0-alpha.5.
+
 ## [0.1.0-alpha.5] - 2026-12-31
 
 - Removed the Personality and Professional styles. Scheduled notifications now always show just the customer, payment, location and time. Existing saves keep their alert settings.
