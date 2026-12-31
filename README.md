@@ -10,7 +10,7 @@ SamsonAI answers customer texts in Schedule I. Pick a meeting spot, set your hou
 
 ## Install
 
-This alpha targets **Schedule I 0.4.9f5**. Back up your save first.
+SamsonAI targets **Schedule I 0.4.9f5**. Back up your save first.
 
 1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) (0.7.5) and [S1API.Forked 3.3.0](https://github.com/ifBars/S1API/releases/tag/v3.3.0). Extract the whole S1API archive beside `Schedule I.exe`. IL2CPP needs `S1Interop.Runtime.dll` from `UserLibs`.
 2. If you’re updating, remove the old SamsonAI DLL from `Mods`.
@@ -18,8 +18,8 @@ This alpha targets **Schedule I 0.4.9f5**. Back up your save first.
 
 | Steam branch | Download |
 | --- | --- |
-| Default (IL2CPP) | [SamsonAI-1.0.0-alpha.1-Il2cpp.zip](packages/SamsonAI-1.0.0-alpha.1-Il2cpp.zip) |
-| Alternate (Mono) | [SamsonAI-1.0.0-alpha.1-Mono.zip](packages/SamsonAI-1.0.0-alpha.1-Mono.zip) |
+| Default (IL2CPP) | [SamsonAI-1.0.0-Il2cpp.zip](packages/SamsonAI-1.0.0-Il2cpp.zip) |
+| Alternate (Mono) | [SamsonAI-1.0.0-Mono.zip](packages/SamsonAI-1.0.0-Mono.zip) |
 
 To uninstall, close the game and remove the SamsonAI DLL from `Mods`. Deals you’ve already booked stay on your schedule.
 

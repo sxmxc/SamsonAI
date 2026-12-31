@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-31
+
+- First stable release for IL2CPP and Mono. SamsonAI answers new customer texts, makes an optional counteroffer and schedules deals using your preferred location, time and booking limit.
+- Upgrading from 1.0.0-alpha.1 keeps your saved preferences. Gameplay is unchanged.
+
 ## [1.0.0-alpha.1] - 2026-12-31
 
 - Start the 1.0.0 alpha series with the same gameplay and save settings as 0.1.0-alpha.5.
