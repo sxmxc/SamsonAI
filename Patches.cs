@@ -35,10 +35,27 @@ internal static class Patches
         if (delivery != null) harmony.Patch(delivery, prefix: new HarmonyMethod(typeof(Patches), nameof(Delivering)));
         Hook(typeof(MSGConversation), "SendMessage", nameof(Sending), true,
             typeof(Message), typeof(float), typeof(bool), typeof(bool));
+        // The registered reader installs a fresh ContractInfo even on the host.
+        var reader = AccessTools.GetDeclaredMethods(typeof(Customer)).Single(method =>
+            method.Name.StartsWith("RpcReader___Observers_SetOfferedContract_", StringComparison.Ordinal) &&
+            method.GetParameters().Select(p => p.ParameterType).SequenceEqual(
+                new[] { typeof(FishNet.Serializing.PooledReader), typeof(FishNet.Transporting.Channel) }));
+        harmony.Patch(reader, prefix: new HarmonyMethod(typeof(Patches), nameof(ReceivingOffer)),
+            postfix: new HarmonyMethod(typeof(Patches), nameof(ReceivedOffer)));
         Hook(typeof(Customer), "ExpireOffer", nameof(Expired), false);
         Hook(typeof(Customer), "TryGenerateContract", nameof(Generated), false, typeof(Dealer));
         Hook(typeof(Customer), "NotifyPlayerOfContract", nameof(Offered), true,
             typeof(ContractInfo), typeof(ResolvableText), typeof(bool), typeof(bool), typeof(bool));
+    }
+
+    private static void ReceivingOffer(Customer __instance, out ContractInfo? __state)
+    {
+        __state = Deals.Processing ? __instance.OfferedContractInfo : null;
+    }
+
+    private static void ReceivedOffer(Customer __instance, ContractInfo? __state)
+    {
+        if (__state is not null) Core.Guard("Matching host offer", () => Deals.Received(__instance, __state));
     }
 
     private static void Generated(Customer __instance, Dealer __0, ContractInfo __result)

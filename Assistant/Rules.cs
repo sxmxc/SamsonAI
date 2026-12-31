@@ -65,7 +65,7 @@ internal sealed class Preferences
 // One instance per generated request. A committed counter is never submitted again.
 internal sealed class Progress
 {
-    internal enum Stage { New, Waiting, Accepted, Rejected, Closed }
+    internal enum Stage { Synchronizing, Ready, Waiting, Accepted, Rejected, Closed }
     internal Stage State { get; private set; }
     internal float Price { get; private set; }
     internal bool Paused { get; private set; }
@@ -73,12 +73,22 @@ internal sealed class Progress
     private const string AcceptedKey = "Customer/deal_counteroffer_accepted";
     private const string RejectedKey = "Customer/deal_counteroffer_reject";
 
+    // The host receives its own serialized offer. Acting on the original can
+    // let the incoming copy restore an offer the server has already resolved.
+    internal bool Synchronize(bool sameRequest)
+    {
+        if (State != Stage.Synchronizing) return false;
+        State = sameRequest && !Paused ? Stage.Ready : Stage.Closed;
+        return State == Stage.Ready;
+    }
+
     // Delivery precedes rendering. A rejection can arrive on either side of
     // the host clearing the offer. A replacement never belongs to this counter.
     internal bool Delivered(string key, Preferences prefs, bool sameOffer, bool cleared)
     {
         bool mute = !Paused && prefs.Enabled && !prefs.CustomerAlerts;
-        if (State == Stage.New) return sameOffer && key == "Customer/deal_request" && mute;
+        if (State == Stage.Synchronizing || State == Stage.Ready)
+            return sameOffer && key == "Customer/deal_request" && mute;
         if (State != Stage.Waiting || askedWhen) return false;
         if (key == AcceptedKey) return sameOffer && mute;
         if (key != RejectedKey || !(sameOffer || cleared)) return false;
@@ -102,7 +112,7 @@ internal sealed class Progress
 
     internal bool Submit(float price)
     {
-        if (State != Stage.New || Paused || price <= 0) return false;
+        if (State != Stage.Ready || Paused || price <= 0) return false;
         Price = price;
         State = Stage.Waiting;
         return true;
@@ -130,7 +140,7 @@ internal sealed class Progress
     internal bool Commit(bool enabled, bool sameOffer, bool manual, bool expired)
     {
         bool ready = enabled && sameOffer && !manual && !expired && !Paused &&
-            (State == Stage.New || State == Stage.Accepted);
+            (State == Stage.Ready || State == Stage.Accepted);
         State = Stage.Closed;
         return ready;
     }

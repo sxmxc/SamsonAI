@@ -20,8 +20,16 @@ internal static class Alerts
         Last = outcome;
         Until = UnityEngine.Time.unscaledTime + 3f;
         var p = SamsonSave.Current;
-        if (!p.Allows(outcome)) return;
+        if (!p.Allows(outcome))
+        {
+            Core.Trace($"Notification disabled for {outcome}");
+            return;
+        }
         Core.Guard("Sending notification", () =>
-            Singleton<NotificationsManager>.Instance.SendNotification("SamsonAI", body, Artwork.Icon, 6f, true));
+        {
+            var manager = Singleton<NotificationsManager>.Instance;
+            manager.SendNotification("SamsonAI", body, Artwork.Icon, 6f, true);
+            Core.Trace($"Sent {outcome} notification, HUD active = {manager.isActiveAndEnabled}");
+        });
     }
 }

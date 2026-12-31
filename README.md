@@ -16,8 +16,8 @@ This alpha targets Schedule I 0.4.9f5. Back up your save before testing.
 
 | Steam branch | Archive |
 | --- | --- |
-| Default · IL2CPP | [SamsonAI-0.1.0-alpha.3-Il2cpp.zip](packages/SamsonAI-0.1.0-alpha.3-Il2cpp.zip) |
-| Alternate · Mono | [SamsonAI-0.1.0-alpha.3-Mono.zip](packages/SamsonAI-0.1.0-alpha.3-Mono.zip) |
+| Default · IL2CPP | [SamsonAI-0.1.0-alpha.4-Il2cpp.zip](packages/SamsonAI-0.1.0-alpha.4-Il2cpp.zip) |
+| Alternate · Mono | [SamsonAI-0.1.0-alpha.4-Mono.zip](packages/SamsonAI-0.1.0-alpha.4-Mono.zip) |
 
 To update, remove the previous SamsonAI DLL before installing the new one. To uninstall, remove that DLL with the game closed. Existing deals remain native quests. Other mods may still need S1API.
 
@@ -52,6 +52,6 @@ Use .NET SDK 10, PowerShell 7, just and a local MelonLoader setup. VS Code with 
 | `just ci` | Validate existing artifacts and run tests without the game or S1Interop compiler |
 | `just release` | Verify a clean committed version, tag HEAD and atomically push branch and tag to origin |
 
-The production command is `dotnet build .\SamsonAI.csproj -c DualRuntime`. Set DebugLogs under SamsonAI in MelonPreferences for diagnostics. See [implementation notes](docs/implementation-notes.md).
+The production command is `dotnet build .\SamsonAI.csproj -c DualRuntime`. For diagnostics, set `DebugLogs = true` under `[SamsonAI]` in `UserData/MelonPreferences.cfg` with the game closed, or enable it in Mod Manager. Look for `Debug logging enabled` in `MelonLoader/Latest.log`. A new deal should log the incoming request, host receipt, decision and notification. Older threads are never replayed. See [implementation notes](docs/implementation-notes.md).
 
 Use `just bump` with major, minor or patch, optionally followed by alpha or beta. Use alpha or beta alone to advance a preview, or stable to promote it. Add a dated [changelog](CHANGELOG.md) entry, refresh and verify packages, then include the two DLLs and matching ZIPs in the release commit. Only run the release command when authorized. The [tag workflow](.github/workflows/release.yml) validates the committed distributions and publishes a checked draft. Alpha and beta are prereleases.

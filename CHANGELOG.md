@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-31
+
+- Wait for the host to receive its copy of a new offer before answering. This prevents a late copy from restoring rejected terms, suppressing SamsonAI's result or causing another expiry message.
+- Debug logging now confirms activation and records host delivery, offer expiry and the notification call.
+
 ## [0.1.0-alpha.3] - 2026-12-31
 
 - SamsonAI now detects counteroffer rejections when the reply arrives, even if the game has already cleared the offer. With **Customer alerts** off and **Rejected counters** on, only SamsonAI announces the decline. The customer's text stays in Messages.

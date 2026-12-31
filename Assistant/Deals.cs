@@ -19,10 +19,11 @@ internal sealed class Deals
     private static readonly Dictionary<string, Deals> pending = new();
 
     private readonly Customer owner;
-    private readonly ContractInfo offer;
+    private ContractInfo offer;
     private readonly MSGConversation chat;
     private readonly string id, name, originalLocation, product;
     private readonly int quantity, received;
+    private readonly ScheduleOne.ItemFramework.EQuality quality;
     private readonly float original;
     private readonly Progress progress = new();
     private int reservedEnd = -1;
@@ -46,6 +47,7 @@ internal sealed class Deals
         original = info.Payment;
         product = info.Products.entries[0].ProductID;
         quantity = info.Products.entries[0].Quantity;
+        quality = info.Products.entries[0].Quality;
     }
 
     internal static void Reset()
@@ -74,15 +76,33 @@ internal sealed class Deals
         string key = customer.NPC.ID;
         if (!Progress.Claim(generated, key, info, (a, b) => a == b)) return;
 
-        if (customer.OfferedContractInfo != info || info.IsCounterOffer || !info.Expires ||
-            info.ExpiresAfter != 1 || info.PickupScheduleIndex != 0 || info.Products.entries.Count != 1 ||
-            info.DeliveryWindow == null || !info.DeliveryWindow.IsEnabled ||
-            info.DeliveryWindow.WindowStartTime != 0 || info.DeliveryWindow.WindowEndTime != 0 ||
+        if (customer.OfferedContractInfo != info || !Ordinary(info) ||
             customer.NPC.MSGConversation == null || !customer.NPC.RelationData.Unlocked) return;
         var deal = new Deals(customer, info);
         Core.Trace($"Incoming {key} at {deal.received}, {deal.quantity} x {deal.product}, ${deal.original}");
         pending[key] = deal;
         MelonCoroutines.Start(deal.Run());
+    }
+
+    private static bool Ordinary(ContractInfo info) =>
+        !info.IsCounterOffer && info.Expires && info.ExpiresAfter == 1 && info.PickupScheduleIndex == 0 &&
+        info.Products.entries.Count == 1 && info.DeliveryWindow != null && info.DeliveryWindow.IsEnabled &&
+        info.DeliveryWindow.WindowStartTime == 0 && info.DeliveryWindow.WindowEndTime == 0;
+
+    // Only the game's offer reader can transfer ownership to a new object.
+    // Never adopt an arbitrary replacement observed while polling the customer.
+    internal static void Received(Customer customer, ContractInfo previous)
+    {
+        if (!Host || customer.NPC == null || !pending.TryGetValue(customer.NPC.ID, out var deal) ||
+            deal.owner != customer || deal.progress.State != Progress.Stage.Synchronizing) return;
+        var copy = customer.OfferedContractInfo;
+        bool matches = deal.offer == previous && copy != null && copy != previous && Ordinary(copy) &&
+            customer.OfferedContractTime.GetMinSum() == deal.received && customer.NPC.MSGConversation == deal.chat &&
+            copy.Payment == deal.original && copy.DeliveryLocationGUID == deal.originalLocation &&
+            copy.Products.entries[0].ProductID == deal.product && copy.Products.entries[0].Quantity == deal.quantity &&
+            copy.Products.entries[0].Quality == deal.quality;
+        if (deal.progress.Synchronize(matches)) deal.offer = copy!;
+        Core.Trace($"Host received offer for {deal.id}, state = {deal.progress.State}");
     }
 
     internal static void Manual(MSGConversation chat)
@@ -99,6 +119,7 @@ internal sealed class Deals
     internal static void Expire(Customer customer)
     {
         if (customer.NPC == null) return;
+        Core.Trace($"Offer expired for {customer.NPC.ID}, pending = {pending.ContainsKey(customer.NPC.ID)}");
         generated.Remove(customer.NPC.ID);
         pending.Remove(customer.NPC.ID);
     }
@@ -173,6 +194,7 @@ internal sealed class Deals
         }
         if (Current)
         {
+            Core.Trace($"Finished {id} in {progress.State}");
             pending.Remove(id);
             if (quiet) Core.Guard("Restoring pending message", MarkPending);
         }
@@ -204,10 +226,12 @@ internal sealed class Deals
             Clock.GetTotalMinSum() > received + Customer.OFFER_EXPIRY_TIME_MINS ||
             owner.AssignedDealer != null || owner.GetComponent<OverrideCustomerDealLocation>() != null ||
             offer.DeliveryLocationGUID != originalLocation || offer.Products.entries.Count != 1 ||
-            offer.Products.entries[0].ProductID != product || offer.Products.entries[0].Quantity != quantity) return true;
+            offer.Products.entries[0].ProductID != product || offer.Products.entries[0].Quantity != quantity ||
+            offer.Products.entries[0].Quality != quality || progress.State == Progress.Stage.Closed) return true;
 
         bool negotiated = progress.State == Progress.Stage.Waiting;
         if (!negotiated && (!Enabled || progress.Paused)) return true;
+        if (progress.State == Progress.Stage.Synchronizing) return false;
         if (!chat.AreResponsesActive) return false;
         var accept = chat.GetResponse("ACCEPT_CONTRACT");
         bool hasPair = accept != null && chat.GetResponse("REJECT_CONTRACT") != null;

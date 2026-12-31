@@ -10,12 +10,15 @@ namespace SamsonAI;
 public sealed class Core : MelonMod
 {
     private static MelonPreferences_Entry<bool>? debug;
+    private static MelonLogger.Instance? logger;
+    private bool logging;
     private static readonly HashSet<string> warnings = new();
     internal static bool Installed { get; private set; }
     internal static bool Loaded { get; private set; }
 
     public override void OnInitializeMelon()
     {
+        logger = LoggerInstance;
         debug = MelonPreferences.CreateCategory(Constants.ModName).CreateEntry("DebugLogs", false, "Enable Debug Logs");
         GameLifecycle.OnPreSceneChange += Reset;
         GameLifecycle.OnPreLoad += Prepare;
@@ -26,10 +29,20 @@ public sealed class Core : MelonMod
             Installed = true;
         });
         LoggerInstance.Msg(Constants.ModDescription);
+        CheckLogging();
+    }
+
+    private void CheckLogging()
+    {
+        bool enabled = debug?.Value == true;
+        if (logging == enabled) return;
+        logging = enabled;
+        LoggerInstance.Msg(logging ? $"Debug logging enabled. Deal hooks installed = {Installed}" : "Debug logging disabled.");
     }
 
     public override void OnUpdate()
     {
+        CheckLogging();
         try { SamsonApp.UpdateVisible(); }
         catch (Exception error)
         {
@@ -41,6 +54,7 @@ public sealed class Core : MelonMod
 
     public override void OnDeinitializeMelon()
     {
+        logger = null;
         Installed = false;
         GameLifecycle.OnPreSceneChange -= Reset;
         GameLifecycle.OnPreLoad -= Prepare;
@@ -77,7 +91,7 @@ public sealed class Core : MelonMod
 
     internal static void Trace(string message)
     {
-        if (debug?.Value == true) MelonLogger.Msg(message);
+        if (debug?.Value == true) logger?.Msg(message);
     }
 
     internal static void Warn(string message, Exception? error = null)

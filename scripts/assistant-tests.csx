@@ -53,8 +53,39 @@ public static class AssistantTests
         const string question = "Customer/deal_counteroffer_accepted";
         const string declined = "Customer/deal_counteroffer_reject";
         const string request = "Customer/deal_request";
-        var a = new Progress();
-        var b = new Progress();
+        Progress Ready()
+        {
+            var progress = new Progress();
+            if (!progress.Synchronize(true)) throw new InvalidOperationException("Host did not receive its offer");
+            return progress;
+        }
+        var sync = new Progress();
+        var enabled = new Preferences { Enabled = true };
+        Check(sync.Delivered(request, enabled, true, false), "quiet the original request while syncing");
+        Check(!sync.Submit(539) && sync.State == Progress.Stage.Synchronizing, "no counter before host delivery");
+        Check(!new Progress().Commit(true, true, false, false), "no direct assignment before host delivery");
+        Check(sync.Synchronize(true) && !sync.Synchronize(true), "adopt the host copy once");
+        Check(sync.Commit(true, true, false, false), "direct assignment after host delivery");
+        var changed = new Progress();
+        Check(!changed.Synchronize(false) && !changed.Synchronize(true) && !changed.Submit(539),
+            "unmatched host delivery cannot be adopted later");
+        var stopped = new Progress();
+        stopped.Pause();
+        Check(!stopped.Synchronize(true) && !stopped.Submit(539), "pause while awaiting host copy");
+        var kyle = new Progress();
+        var geraldine = new Progress();
+        var counter = Quote(385, 40);
+        Check(counter == 539 && !kyle.Submit(counter) && !geraldine.Submit(counter), "two pending $385 offers");
+        Check(kyle.Synchronize(true) && kyle.Submit(counter) && !geraldine.Submit(counter),
+            "Kyle's host copy cannot release Geraldine's counter");
+        Check(kyle.Delivered(declined, enabled, true, false) && !kyle.ConfirmRejection(false) &&
+            geraldine.Synchronize(true) && geraldine.Submit(counter), "second offer ready while first clears");
+        Check(geraldine.Delivered(declined, enabled, false, true) && geraldine.ConfirmRejection(true) &&
+            kyle.ConfirmRejection(true), "same-price rejections clear independently in either order");
+        Check(!kyle.Synchronize(true) && !geraldine.Synchronize(true) && !kyle.Submit(counter) &&
+            !geraldine.Submit(counter), "late copies cannot reopen either counter");
+        var a = Ready();
+        var b = Ready();
         var alerts = new Preferences();
         bool Deliver(Progress target, string key) => target.Delivered(key, alerts, true, false);
         Check(!Deliver(a, request), "disabled leaves alerts alone");
@@ -84,7 +115,7 @@ public static class AssistantTests
         Check(b.State == Progress.Stage.Rejected && !b.ScheduleReady(115, true, true, true), "rejection is terminal");
         Check(b.ConfirmRejection(true) && !b.ConfirmRejection(true), "delivery and render report one rejection");
         Check(!b.Commit(true, true, false, false), "no acceptance after rejection");
-        var michael = new Progress();
+        var michael = Ready();
         michael.Submit(price);
         Check(!michael.ConfirmRejection(true), "clearing an offer alone is not a rejection");
         Check(!michael.Delivered(question, alerts, false, true) &&
@@ -99,7 +130,7 @@ public static class AssistantTests
         foreach (bool customer in new[] { false, true })
         foreach (bool samson in new[] { false, true })
         {
-            var pending = new Progress();
+            var pending = Ready();
             pending.Submit(price);
             var options = new Preferences { Enabled = true, CustomerAlerts = customer, Rejected = samson };
             Check(pending.Delivered(declined, options, true, false) == !customer &&
@@ -107,16 +138,16 @@ public static class AssistantTests
                 "independent customer and assistant rejection toggles");
         }
         Check(a.Commit(true, true, false, false) && !a.Commit(true, true, false, false), "one assignment");
-        Check(!new Progress().Commit(false, true, false, false), "disabled");
-        Check(!new Progress().Commit(true, false, false, false), "replaced");
-        Check(!new Progress().Commit(true, true, true, false), "manual");
-        Check(!new Progress().Commit(true, true, false, true), "expired");
-        var paused = new Progress();
+        Check(!Ready().Commit(false, true, false, false), "disabled");
+        Check(!Ready().Commit(true, false, false, false), "replaced");
+        Check(!Ready().Commit(true, true, true, false), "manual");
+        Check(!Ready().Commit(true, true, false, true), "expired");
+        var paused = Ready();
         paused.Submit(125);
         paused.Pause();
         Check(!Deliver(paused, question), "paused counter leaves customer reply visible");
         Check(paused.ScheduleReady(125, true, true, true) && !paused.Commit(true, true, false, false), "pause persists after resume");
-        var closedPhone = new Progress();
+        var closedPhone = Ready();
         closedPhone.Submit(1722);
         Check(closedPhone.ScheduleReady(1722, true, true, true) && closedPhone.Commit(true, true, false, false),
             "closed phone can use the delayed prompt if the render callback is missed");
