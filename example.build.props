@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <AutomateLocalDeployment>false</AutomateLocalDeployment>
+    <LocalIl2CppDeploymentPath>$(ProgramFiles)\Steam\steamapps\common\Schedule I</LocalIl2CppDeploymentPath>
+    <LocalMonoDeploymentPath>$(LocalIl2CppDeploymentPath)</LocalMonoDeploymentPath>
+    <MonoAssembliesPath>$(MSBuildThisFileDirectory)..\References\Mono\Managed</MonoAssembliesPath>
+    <Il2CppAssembliesPath>$(LocalIl2CppDeploymentPath)\MelonLoader\Il2CppAssemblies</Il2CppAssembliesPath>
+    <MelonLoaderMonoAssembliesPath>$(LocalMonoDeploymentPath)\MelonLoader\net35</MelonLoaderMonoAssembliesPath>
+    <MelonLoaderAssembliesPath>$(LocalIl2CppDeploymentPath)\MelonLoader\net6</MelonLoaderAssembliesPath>
+  </PropertyGroup>
+</Project>

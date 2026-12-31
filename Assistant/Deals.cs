@@ -1,0 +1,281 @@
+using System.Collections;
+using FishNet;
+using MelonLoader;
+using ScheduleOne;
+using ScheduleOne.DevUtilities;
+using ScheduleOne.Economy;
+using ScheduleOne.GameTime;
+using ScheduleOne.Messaging;
+using ScheduleOne.Product;
+using ScheduleOne.Quests;
+using ScheduleOne.UI.Phone;
+using ScheduleOne.UI.Phone.Messages;
+using UnityEngine;
+
+namespace SamsonAI;
+
+internal sealed class Deals
+{
+    private static readonly Dictionary<string, ContractInfo> generated = new();
+    private static readonly Dictionary<string, Deals> pending = new();
+
+    private readonly Customer owner;
+    private readonly ContractInfo offer;
+    private readonly MSGConversation chat;
+    private readonly string id, name, originalLocation, product;
+    private readonly int quantity, received;
+    private readonly float original;
+    private readonly Progress progress = new();
+    private int reservedEnd = -1;
+
+    internal static bool Host => Core.Loaded && InstanceFinder.IsServer;
+    internal static bool Processing => pending.Count > 0;
+    private static Preferences Prefs => SamsonSave.Current;
+    private static TimeManager Clock => NetworkSingleton<TimeManager>.Instance;
+    private static bool Enabled => Core.Installed && SamsonApp.Available && Host && Prefs.Enabled && !GameManager.IS_TUTORIAL;
+
+    private Deals(Customer customer, ContractInfo info)
+    {
+        owner = customer;
+        offer = info;
+        chat = customer.NPC.MSGConversation;
+        id = customer.NPC.ID;
+        name = customer.NPC.ShortDisplayName;
+        received = customer.OfferedContractTime.GetMinSum();
+        originalLocation = info.DeliveryLocationGUID;
+        original = info.Payment;
+        product = info.Products.entries[0].ProductID;
+        quantity = info.Products.entries[0].Quantity;
+    }
+
+    internal static void Reset()
+    {
+        generated.Clear();
+        pending.Clear();
+    }
+
+    internal static void Pause()
+    {
+        generated.Clear();
+        foreach (var deal in pending.Values) deal.progress.Pause();
+    }
+
+    internal static void Generated(Customer customer, ContractInfo info)
+    {
+        if (!Enabled || customer.NPC == null || customer.OfferedContractInfo != null ||
+            customer.AssignedDealer != null || customer.CurrentContract != null ||
+            customer.GetComponent<OverrideCustomerDealLocation>() != null) return;
+        generated[customer.NPC.ID] = info;
+    }
+
+    internal static void Offered(Customer customer, ContractInfo info)
+    {
+        if (!Enabled || customer.NPC == null) return;
+        string key = customer.NPC.ID;
+        if (!Progress.Claim(generated, key, info, (a, b) => a == b)) return;
+
+        if (customer.OfferedContractInfo != info || info.IsCounterOffer || !info.Expires ||
+            info.ExpiresAfter != 1 || info.PickupScheduleIndex != 0 || info.Products.entries.Count != 1 ||
+            info.DeliveryWindow == null || !info.DeliveryWindow.IsEnabled ||
+            info.DeliveryWindow.WindowStartTime != 0 || info.DeliveryWindow.WindowEndTime != 0 ||
+            customer.NPC.MSGConversation == null || !customer.NPC.RelationData.Unlocked) return;
+        var deal = new Deals(customer, info);
+        Core.Trace($"Incoming {key} at {deal.received}, {deal.quantity} x {deal.product}, ${deal.original}");
+        pending[key] = deal;
+        MelonCoroutines.Start(deal.Run());
+    }
+
+    internal static void Manual(MSGConversation chat)
+    {
+        foreach (var deal in pending.Values)
+            if (deal.chat == chat) deal.progress.Pause();
+    }
+
+    internal static void Expire(Customer customer)
+    {
+        if (customer.NPC == null) return;
+        generated.Remove(customer.NPC.ID);
+        pending.Remove(customer.NPC.ID);
+    }
+
+    internal static void Answer(Customer customer, ProductDefinition item, int count, float price, bool accepted)
+    {
+        if (!Host || customer.NPC == null || !pending.TryGetValue(customer.NPC.ID, out var deal) ||
+            customer != deal.owner || customer.OfferedContractInfo != deal.offer ||
+            item.ID != deal.product || count != deal.quantity || !deal.progress.Answer(price, accepted)) return;
+        Core.Trace($"{deal.id} evaluated ${price}, accepted = {accepted}");
+        // The native evaluation caller clears the offer or creates delayed schedule responses.
+    }
+
+    private bool Current => pending.TryGetValue(id, out var active) && ReferenceEquals(active, this);
+
+    private IEnumerator Run()
+    {
+        // Yield out of the original callback. Counteroffers cross a server RPC
+        // and the native response container becomes visible after the reply.
+        float deadline = Time.time + 12f;
+        while (Current)
+        {
+            yield return null;
+            if (!Current) break;
+            try
+            {
+                if (Step()) break;
+                if (Time.time > deadline)
+                {
+                    Attention("Check Messages for the reply.");
+                    break;
+                }
+            }
+            catch (Exception error)
+            {
+                Core.Warn("Stopped an uncertain request", error);
+                Attention("Check Messages and your deals.");
+                break;
+            }
+        }
+        if (Current) pending.Remove(id);
+    }
+
+    private bool Step()
+    {
+        if (!Host || owner == null || owner.NPC == null || owner.NPC.MSGConversation != chat ||
+            owner.CurrentContract != null || !owner.IsClientInitialized) return true;
+        if (progress.State == Progress.Stage.Rejected)
+        {
+            if (owner.OfferedContractInfo == null)
+                Alerts.Show(Outcome.Rejected, NotificationText.Rejected(name, progress.Price, original));
+            return true;
+        }
+        if (owner.OfferedContractInfo != offer || owner.OfferedContractTime.GetMinSum() != received ||
+            Clock.GetTotalMinSum() > received + Customer.OFFER_EXPIRY_TIME_MINS ||
+            owner.AssignedDealer != null || owner.GetComponent<OverrideCustomerDealLocation>() != null ||
+            offer.DeliveryLocationGUID != originalLocation || offer.Products.entries.Count != 1 ||
+            offer.Products.entries[0].ProductID != product || offer.Products.entries[0].Quantity != quantity) return true;
+
+        if (chat.IsOpen && PlayerSingleton<Phone>.Instance.IsOpen && PlayerSingleton<MessagesApp>.Instance.isOpen)
+            progress.Pause();
+        if (progress.State == Progress.Stage.Waiting) return false;
+        bool negotiated = progress.State == Progress.Stage.Accepted;
+        if (!Enabled || progress.Paused)
+        {
+            if (negotiated) Attention("Counter accepted. Schedule manually.");
+            return true;
+        }
+        if (offer.IsCounterOffer != negotiated || offer.Payment != (negotiated ? progress.Price : original)) return true;
+        if (!chat.AreResponsesActive || chat.responseContainer == null || !chat.responseContainer.gameObject.activeSelf)
+            return false;
+        var accept = chat.GetResponse("ACCEPT_CONTRACT");
+        if (accept == null || chat.GetResponse("REJECT_CONTRACT") == null ||
+            chat.currentResponses.Count != (negotiated ? 2 : 3) ||
+            !negotiated && chat.GetResponse("COUNTEROFFER") == null)
+            return Attention("Check the available replies.");
+        var app = PlayerSingleton<MessagesApp>.Instance;
+        var item = Registry.GetItem<ProductDefinition>(product);
+        if (item == null || item.ID != product || quantity <= 0 || !(original > 0) || float.IsInfinity(original))
+            return Attention("Check product and payment.");
+
+        string? destination = Prefs.Destination(originalLocation, key => Locations.Resolve(key) != null);
+        if (destination is null)
+            return Attention("Meeting point unavailable.");
+        int index = Prefs.ChooseWindow((int)DealWindowInfo.GetWindow(Clock.CurrentTime),
+            value => app.DealWindowSelector.IsWindowValid((EDealWindow)value));
+        if (index < 0) return Attention("Preferred time unavailable.");
+        var window = (EDealWindow)index;
+        var hours = DealWindowInfo.GetWindowInfo(window);
+        int end = (Clock.ElapsedDays + (Clock.CurrentTime > hours.EndTime ? 1 : 0)) * 1440 +
+            TimeManager.GetMinSumFrom24HourTime(hours.EndTime);
+        if (end <= Clock.GetTotalMinSum()) return Attention("Window has ended.");
+        if (Prefs.Limit > 0 && Full(end, hours)) return Attention("Time window is full.");
+
+        if (!negotiated && Prefs.Markup > 0)
+        {
+            var counter = app.CounterofferInterface;
+            var field = counter.PriceSelector;
+            float price = Preferences.Quote(original, Prefs.Markup, field.MinValue, field.MaxValue);
+            if (price <= 0 || quantity > counter.MaxQuantity) return Attention("Outside counteroffer limits.");
+            if (price > original)
+            {
+                if (!progress.Submit(price)) return true;
+                reservedEnd = end;
+                Core.Trace($"Countering {id} at ${price}");
+                Patches.Counter.Invoke(owner, new object[] { item, quantity, price });
+                return false;
+            }
+        }
+        if (progress.Commit(Enabled, Current && owner.OfferedContractInfo == offer, progress.Paused,
+            Clock.GetTotalMinSum() > received + Customer.OFFER_EXPIRY_TIME_MINS))
+            Assign(destination, window, hours, accept);
+        return true;
+    }
+
+    private bool Full(int end, DealWindowInfo hours)
+    {
+        int count = 0, reserved = 0;
+        foreach (var other in pending.Values)
+            if (other != this && other.reservedEnd == end && !other.progress.Paused) reserved++;
+        var contracts = Contract.Contracts;
+        for (int i = 0; i < contracts.Count; i++)
+        {
+            var c = contracts[i];
+            if (c != null && c.Dealer == null && c.State == EQuestState.Active && c.Expires &&
+                c.Expiry.GetMinSum() == end && c.DeliveryWindow.WindowStartTime == hours.StartTime &&
+                c.DeliveryWindow.WindowEndTime == hours.EndTime) count++;
+        }
+        return Prefs.Full(count, reserved);
+    }
+
+    private void Assign(string destination, EDealWindow window, DealWindowInfo hours, Response accept)
+    {
+        // Mirror the localized player response and reaction, then call the
+        // authoritative handler directly. No selector, global UI state or second RPC.
+        var text = offer.IsCounterOffer ? new ResolvableText(Arg.DealWindow.Create(window)) : accept.ResolvableText;
+        var message = new Message(text, Message.ESenderType.Player);
+        Core.Trace($"Assigning {id}, {window}, {destination}");
+        Contract result;
+        try
+        {
+            offer.DeliveryLocationGUID = destination;
+            offer.DeliveryWindow.WindowStartTime = hours.StartTime;
+            offer.DeliveryWindow.WindowEndTime = hours.EndTime;
+            chat.SendMessage(message);
+            Patches.Reaction.Invoke(owner, null);
+            result = owner.ContractAccepted(window, true, null);
+        }
+        finally
+        {
+            offer.DeliveryLocationGUID = originalLocation;
+            if (owner.OfferedContractInfo == offer && owner.CurrentContract == null)
+            {
+                offer.DeliveryWindow.WindowStartTime = 0;
+                offer.DeliveryWindow.WindowEndTime = 0;
+            }
+        }
+        if (result == null || owner.CurrentContract != result || result.Customer != owner.NetworkObject ||
+            result.Dealer != null || result.State != EQuestState.Active)
+        {
+            Attention("Check your active deals.");
+            return;
+        }
+        chat.ClearResponses(true);
+        var assigned = result.DeliveryWindow;
+        if (result.DeliveryLocation == null || !string.Equals(result.DeliveryLocation.GUID.ToString(), destination, StringComparison.OrdinalIgnoreCase) ||
+            assigned.WindowStartTime != hours.StartTime || assigned.WindowEndTime != hours.EndTime ||
+            result.ProductList.entries.Count != 1 || result.ProductList.entries[0].ProductID != product ||
+            result.ProductList.entries[0].Quantity != quantity || result.Payment != offer.Payment)
+        {
+            Attention("Deal changed. Check your quest.");
+            return;
+        }
+        string location = S1API.Map.DeliveryLocation.GetByGuid(result.DeliveryLocation.GUID.ToString())?.Name ?? result.DeliveryLocation.Name;
+        string when = Clock.GetDealWindowName(window);
+        Core.Trace($"Assigned {id} for ${result.Payment} at {location}, {when}");
+        Alerts.Show(Outcome.Scheduled, Alerts.Text.Scheduled(name, result.Payment, location, when, Prefs.Personality));
+    }
+
+    private bool Attention(string reason)
+    {
+        Alerts.Show(Outcome.Attention, $"{name} · Review needed\n{reason}");
+        return true;
+    }
+}

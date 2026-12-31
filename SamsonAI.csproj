@@ -1,0 +1,326 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="local.build.props" Condition="Exists('local.build.props')" />
+
+  <PropertyGroup>
+    <Configuration>DualRuntime</Configuration>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/VERSION').Trim())</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
+    <!-- A portable PDB carries the Git revision through Source Link. Its checksum
+         would change both tracked DLLs after committing the packages. -->
+    <DebugType Condition="'$(Configuration)' == 'DualRuntime'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'DualRuntime'">false</DebugSymbols>
+    <EnableSourceLink Condition="'$(Configuration)' == 'DualRuntime'">false</EnableSourceLink>
+    <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+    <UseS1InteropCompiler>true</UseS1InteropCompiler>
+    <_CompilerBuild Condition="'$(UseS1InteropCompiler)' == 'true'">true</_CompilerBuild>
+    <S1InteropCompilerUseLocalTool>true</S1InteropCompilerUseLocalTool>
+    <MonoGamePath Condition="'$(MonoGamePath)' == ''">$(LocalMonoDeploymentPath)</MonoGamePath>
+    <Il2CppGamePath Condition="'$(Il2CppGamePath)' == ''">$(LocalIl2CppDeploymentPath)</Il2CppGamePath>
+  </PropertyGroup>
+  <Import Project=".s1interop/S1Interop.Compiler.props" Condition="'$(_CompilerBuild)' == 'true'" />
+
+  <PropertyGroup>
+    <_TargetsIl2Cpp Condition="'$(_CompilerBuild)' != 'true' and '$(Configuration)' == 'Il2cpp'">true</_TargetsIl2Cpp>
+    <_TargetsIl2Cpp Condition="'$(_CompilerBuild)' == 'true' and '$(S1InteropCompilerRuntime)' == 'Il2Cpp'">true</_TargetsIl2Cpp>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFrameworks Condition="'$(DesignTimeBuild)' != 'true'">netstandard2.1;net6.0</TargetFrameworks>
+    <TargetFramework Condition="'$(_TargetsIl2Cpp)' != 'true'">netstandard2.1</TargetFramework>
+    <TargetFramework Condition="'$(_TargetsIl2Cpp)' == 'true'">net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SamsonAI</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <Configurations Condition="'$(_CompilerBuild)' != 'true'">CrossCompat;Mono;Il2cpp</Configurations>
+    <Configurations Condition="'$(_CompilerBuild)' == 'true'">DualRuntime</Configurations>
+    <Platforms>AnyCPU</Platforms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <AutomateLocalDeployment Condition="'$(AutomateLocalDeployment)' == ''">false</AutomateLocalDeployment>
+    <UseLocalS1APIForked Condition="'$(UseLocalS1APIForked)' == ''">false</UseLocalS1APIForked>
+    <UseLocalMelonLoaderReferences Condition="'$(UseLocalMelonLoaderReferences)' == ''">false</UseLocalMelonLoaderReferences>
+
+    <LocalS1APIRoot Condition="'$(LocalS1APIRoot)' == ''">..\S1API</LocalS1APIRoot>
+    <LocalS1APIBuildConfiguration Condition="'$(LocalS1APIBuildConfiguration)' == '' and '$(Configuration)' == 'Il2cpp' and '$(_CompilerBuild)' != 'true'">Il2CppMelon</LocalS1APIBuildConfiguration>
+    <LocalS1APIBuildConfiguration Condition="'$(LocalS1APIBuildConfiguration)' == ''">MonoMelon</LocalS1APIBuildConfiguration>
+    <LocalS1APITargetFramework Condition="'$(LocalS1APITargetFramework)' == '' and '$(Configuration)' == 'Il2cpp' and '$(_CompilerBuild)' != 'true'">net6.0</LocalS1APITargetFramework>
+    <LocalS1APITargetFramework Condition="'$(LocalS1APITargetFramework)' == ''">netstandard2.1</LocalS1APITargetFramework>
+    <LocalS1APIForkedPath Condition="'$(LocalS1APIForkedPath)' == ''">$(LocalS1APIRoot)\S1API\bin\$(LocalS1APIBuildConfiguration)\$(LocalS1APITargetFramework)\S1API.dll</LocalS1APIForkedPath>
+    <!-- A compiler build writes against the Mono S1API build and compiles the IL2CPP output against this one. -->
+    <LocalS1APIIl2CppPath Condition="'$(LocalS1APIIl2CppPath)' == ''">$(LocalS1APIRoot)\S1API\bin\Il2CppMelon\net6.0\S1API.dll</LocalS1APIIl2CppPath>
+
+    <MonoAssembliesPath Condition="'$(MonoAssembliesPath)' == '' and '$(LocalMonoDeploymentPath)' != ''">$(LocalMonoDeploymentPath)\Schedule I_Data\Managed</MonoAssembliesPath>
+    <Il2CppAssembliesPath Condition="'$(Il2CppAssembliesPath)' == '' and '$(LocalIl2CppDeploymentPath)' != ''">$(LocalIl2CppDeploymentPath)\MelonLoader\Il2CppAssemblies</Il2CppAssembliesPath>
+    <MelonLoaderMonoAssembliesPath Condition="'$(MelonLoaderMonoAssembliesPath)' == '' and '$(LocalMonoDeploymentPath)' != ''">$(LocalMonoDeploymentPath)\MelonLoader\net35</MelonLoaderMonoAssembliesPath>
+    <MelonLoaderAssembliesPath Condition="'$(MelonLoaderAssembliesPath)' == '' and '$(LocalIl2CppDeploymentPath)' != ''">$(LocalIl2CppDeploymentPath)\MelonLoader\net6</MelonLoaderAssembliesPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_CompilerBuild)' == 'true'">
+    <AssemblyName Condition="'$(_TargetsIl2Cpp)' != 'true'">SamsonAI_Mono</AssemblyName>
+    <AssemblyName Condition="'$(_TargetsIl2Cpp)' == 'true'">SamsonAI_Il2cpp</AssemblyName>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_CompilerBuild)' != 'true' and '$(Configuration)' == 'CrossCompat'">
+    <DefineConstants>$(DefineConstants);CROSS_COMPAT;MONO</DefineConstants>
+    <AssemblyName>SamsonAI</AssemblyName>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_CompilerBuild)' != 'true' and '$(Configuration)' == 'Mono'">
+    <DefineConstants>$(DefineConstants);MONO</DefineConstants>
+    <AssemblyName>SamsonAI_Mono</AssemblyName>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_CompilerBuild)' != 'true' and '$(Configuration)' == 'Il2cpp'">
+    <DefineConstants>$(DefineConstants);IL2CPP</DefineConstants>
+    <AssemblyName>SamsonAI_Il2cpp</AssemblyName>
+  </PropertyGroup>
+
+  <!-- 3.3.0 is the first version with the IL2CPP build and ToS1() that a compiler build needs. -->
+  <ItemGroup Condition="'$(UseLocalS1APIForked)' != 'true'">
+    <PackageReference Include="S1API.Forked" Version="3.3.0" Condition="'$(_CompilerBuild)' == 'true'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalS1APIForked)' == 'true' and '$(_CompilerBuild)' == 'true'">
+    <S1InteropNativeReference Include="$(LocalS1APIIl2CppPath)" />
+  </ItemGroup>
+
+  <!-- Tells the S1IC050 analyzer that the compiler drives this build. The analyzer package declares this too, but
+       its props are imported per target framework, before this project chooses one. -->
+  <ItemGroup Condition="'$(_CompilerBuild)' == 'true'">
+    <CompilerVisibleProperty Include="S1InteropCompilerRuntime" />
+  </ItemGroup>
+
+  <!-- A compiler build references the game, MelonLoader and Harmony from the two installs. -->
+  <ItemGroup Condition="'$(UseLocalMelonLoaderReferences)' != 'true' and '$(_CompilerBuild)' != 'true'">
+    <PackageReference Include="LavaGang.MelonLoader" Version="0.7.1" PrivateAssets="all" NoWarn="NU1701" />
+    <PackageReference Include="HarmonyX" Version="2.15.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalS1APIForked)' == 'true'">
+    <Reference Include="S1API.Forked">
+      <HintPath>$(LocalS1APIForkedPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Label="CommonMonoUnityReferences" Condition="('$(Configuration)' == 'CrossCompat' or '$(Configuration)' == 'Mono') and '$(MonoAssembliesPath)' != '' and '$(_CompilerBuild)' != 'true'">
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(MonoAssembliesPath)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(MonoAssembliesPath)\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.JSONSerializeModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIElementsModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.UIElementsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(MonoAssembliesPath)\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Label="MonoGameReferences" Condition="'$(Configuration)' == 'Mono' and '$(MonoAssembliesPath)' != '' and '$(_CompilerBuild)' != 'true'">
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(MonoAssembliesPath)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>$(MonoAssembliesPath)\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Label="CommonIl2CppUnityReferences" Condition="'$(Configuration)' == 'Il2cpp' and '$(Il2CppAssembliesPath)' != '' and '$(_CompilerBuild)' != 'true'">
+    <Reference Include="Il2CppNewtonsoft.Json">
+      <HintPath>$(Il2CppAssembliesPath)\Il2CppNewtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(Il2CppAssembliesPath)\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.JSONSerializeModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIElementsModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.UIElementsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(Il2CppAssembliesPath)\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Label="Il2CppGameReferences" Condition="'$(Configuration)' == 'Il2cpp' and '$(Il2CppAssembliesPath)' != '' and '$(_CompilerBuild)' != 'true'">
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(Il2CppAssembliesPath)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>$(Il2CppAssembliesPath)\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(MelonLoaderAssembliesPath)\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalMelonLoaderReferences)' == 'true' and ('$(Configuration)' == 'CrossCompat' or '$(Configuration)' == 'Mono') and '$(_CompilerBuild)' != 'true'">
+    <Reference Include="0Harmony">
+      <HintPath>$(MelonLoaderMonoAssembliesPath)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MelonLoader">
+      <HintPath>$(MelonLoaderMonoAssembliesPath)\MelonLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalMelonLoaderReferences)' == 'true' and '$(Configuration)' == 'Il2cpp' and '$(_CompilerBuild)' != 'true'">
+    <Reference Include="0Harmony">
+      <HintPath>$(MelonLoaderAssembliesPath)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MelonLoader">
+      <HintPath>$(MelonLoaderAssembliesPath)\MelonLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(MelonLoaderAssembliesPath)\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/*.png" />
+  </ItemGroup>
+
+  <Target Name="GenerateModVersion" BeforeTargets="CoreCompile;S1InteropLowerSources">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta)\.(0|[1-9][0-9]*))?$'))" Text="Invalid VERSION. Use major.minor.patch with optional -alpha.N or -beta.N." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)Version.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
+        Lines="namespace SamsonAI.Utils { public static partial class Constants { public const string ModVersion = &quot;$(Version)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)Version.g.cs" />
+      <FileWrites Include="$(IntermediateOutputPath)Version.g.cs" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ValidateLocalS1APIPath" BeforeTargets="ResolveReferences" Condition="'$(UseLocalS1APIForked)' == 'true'">
+    <Error Condition="'$(LocalS1APIForkedPath)' == ''" Text="UseLocalS1APIForked is true, but LocalS1APIForkedPath is empty. Set it in local.build.props or turn UseLocalS1APIForked off." />
+    <Error Condition="'$(LocalS1APIForkedPath)' != '' and !Exists('$(LocalS1APIForkedPath)')" Text="Local S1API was not found at '$(LocalS1APIForkedPath)'. Build S1API with configuration '$(LocalS1APIBuildConfiguration)', set LocalS1APIRoot/LocalS1APIForkedPath, or turn UseLocalS1APIForked off." />
+  </Target>
+
+  <!-- Dev Kit can retain the old solution configuration until reload. Design time only
+       binds the Mono authoring surface. Enforce DualRuntime on every actual build. -->
+  <Target Name="ValidateCompilerConfiguration" BeforeTargets="S1InteropCompilerValidate" Condition="'$(_CompilerBuild)' == 'true' and '$(Configuration)' != 'DualRuntime' and '$(DesignTimeBuild)' != 'true'">
+    <Error Text="UseS1InteropCompiler is on, so build $(MSBuildProjectFile) with '-c DualRuntime'. It writes a Mono DLL and an IL2CPP DLL from the same source. The other configurations need UseS1InteropCompiler off." />
+  </Target>
+
+  <Target Name="ValidateCompilerEnabled" BeforeTargets="ResolveReferences" Condition="'$(_CompilerBuild)' != 'true' and '$(Configuration)' == 'DualRuntime'">
+    <Error Text="DualRuntime needs the S1Interop compiler. Set UseS1InteropCompiler to true in $(MSBuildProjectFile)." />
+  </Target>
+
+  <Target Name="ValidateCompilerPaths" BeforeTargets="S1InteropCompilerValidate" Condition="'$(_CompilerBuild)' == 'true'">
+    <Error Condition="'$(MonoGamePath)' == '' or '$(Il2CppGamePath)' == ''" Text="The S1Interop compiler needs the loader roots. Set LocalMonoDeploymentPath and LocalIl2CppDeploymentPath in local.build.props, or run .\setup.ps1." />
+    <ItemGroup>
+      <_Needed Include="$(MelonLoaderMonoAssembliesPath)\MelonLoader.dll;$(MelonLoaderMonoAssembliesPath)\0Harmony.dll" />
+      <_Needed Include="$(MelonLoaderAssembliesPath)\MelonLoader.dll;$(MelonLoaderAssembliesPath)\0Harmony.dll;$(MelonLoaderAssembliesPath)\Il2CppInterop.Runtime.dll;$(MelonLoaderAssembliesPath)\Il2CppInterop.Common.dll;$(Il2CppGamePath)\MelonLoader\Dependencies\SupportModules\Il2Cpp.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_Needed.Identity)')" Text="Missing loader reference %(_Needed.Identity). Check local.build.props." />
+    <Error Condition="'$(UseLocalS1APIForked)' == 'true' and !Exists('$(LocalS1APIIl2CppPath)')" Text="Local S1API IL2CPP build was not found at '$(LocalS1APIIl2CppPath)'. A compiler build needs both the MonoMelon and the Il2CppMelon build of S1API." />
+  </Target>
+
+  <Target Name="ValidateMonoPaths" BeforeTargets="ResolveReferences" Condition="('$(Configuration)' == 'Mono' or ('$(Configuration)' == 'CrossCompat' and '$(UseLocalMelonLoaderReferences)' == 'true')) and '$(MonoAssembliesPath)' == ''">
+    <Error Text="Set LocalMonoDeploymentPath in local.build.props, or run .\setup.ps1, before building Mono." />
+  </Target>
+
+  <Target Name="ValidateIl2CppPaths" BeforeTargets="ResolveReferences" Condition="'$(Configuration)' == 'Il2cpp' and ('$(Il2CppAssembliesPath)' == '' or '$(MelonLoaderAssembliesPath)' == '')">
+    <Error Text="Set LocalIl2CppDeploymentPath in local.build.props, or run .\setup.ps1, before building Il2cpp." />
+  </Target>
+
+  <!-- The build itself writes the Mono DLL. These run the same project again for the IL2CPP one. -->
+  <Target Name="BuildCompilerIl2Cpp" AfterTargets="Build" Condition="'$(_CompilerBuild)' == 'true' and '$(_TargetsIl2Cpp)' != 'true' and '$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Build" Properties="S1InteropCompilerRuntime=Il2Cpp" />
+    <Message Text="[DualRuntime] Built SamsonAI_Mono.dll for Mono and SamsonAI_Il2cpp.dll for IL2CPP. Ship both; each runs only on its own runtime." Importance="high" />
+  </Target>
+
+  <Target Name="CleanCompilerIl2Cpp" AfterTargets="Clean" Condition="'$(_CompilerBuild)' == 'true' and '$(_TargetsIl2Cpp)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Clean" Properties="S1InteropCompilerRuntime=Il2Cpp" />
+  </Target>
+
+  <PropertyGroup>
+    <S1InteropCompilerMonoManaged>$(MonoAssembliesPath)</S1InteropCompilerMonoManaged>
+    <S1InteropCompilerNativeManaged>$(Il2CppAssembliesPath)</S1InteropCompilerNativeManaged>
+  </PropertyGroup>
+  <Import Project=".s1interop/S1Interop.Compiler.targets" Condition="'$(_CompilerBuild)' == 'true'" />
+
+  <!-- S1Interop 0.1.0 emits repairs for unrelated Unity events pinned to the
+       build machine's wrapper MVIDs (https://github.com/ifBars/S1Interop/issues/5). We only subscribe to managed S1API events. -->
+  <Target Name="ExcludeUnusedEventRepairs" AfterTargets="S1InteropLowerSources"
+          Condition="'$(_TargetsIl2Cpp)' == 'true'">
+    <ItemGroup>
+      <Compile Remove="$(_S1CompilerOutput)\sources\*_EventRepairs.g.g.cs" />
+    </ItemGroup>
+  </Target>
+</Project>
