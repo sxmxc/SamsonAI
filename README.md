@@ -1,57 +1,59 @@
 # SamsonAI
 
+![SamsonAI — Your deals. On autopilot. A glowing phone beside the basketball court at night.](media/banners/samsonai-nexus-late-night.png)
+
 *Artificial intelligence. Questionable employment.*
 
-SamsonAI handles new customer texts in Schedule I. Choose where and when to meet, set a markup, then let the assistant handle the paperwork while you play. It runs locally, even with your phone closed.
+SamsonAI answers customer texts in Schedule I. Pick a meeting spot, set your hours and decide how much extra to ask for. Samson can book the deal while your phone is closed.
 
-**SamsonAI can book deals you don't have stock for.** You still produce, package, travel and deliver. Missed deals have the usual consequences.
+**Samson doesn’t check your inventory.** You can end up promising stock you don’t have. You still have to pack the order and make the delivery.
 
 ## Install
 
-This alpha targets Schedule I 0.4.9f5. Back up your save before testing.
+This alpha targets **Schedule I 0.4.9f5**. Back up your save first.
 
-1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) (0.7.5 reference).
-2. Extract the full [S1API.Forked 3.3.0 release](https://github.com/ifBars/S1API/releases/tag/v3.3.0) beside Schedule I.exe. Keep its Plugins and UserLibs, including S1Interop.Runtime.dll for IL2CPP.
-3. Extract **one** SamsonAI archive beside Schedule I.exe. The DLL goes in Mods.
+1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) (0.7.5) and [S1API.Forked 3.3.0](https://github.com/ifBars/S1API/releases/tag/v3.3.0). Extract the whole S1API archive beside `Schedule I.exe`. IL2CPP needs `S1Interop.Runtime.dll` from `UserLibs`.
+2. If you’re updating, remove the old SamsonAI DLL from `Mods`.
+3. Download **one** ZIP for your Steam branch and extract it beside `Schedule I.exe`.
 
-| Steam branch | Archive |
+| Steam branch | Download |
 | --- | --- |
-| Default · IL2CPP | [SamsonAI-1.0.0-alpha.1-Il2cpp.zip](packages/SamsonAI-1.0.0-alpha.1-Il2cpp.zip) |
-| Alternate · Mono | [SamsonAI-1.0.0-alpha.1-Mono.zip](packages/SamsonAI-1.0.0-alpha.1-Mono.zip) |
+| Default (IL2CPP) | [SamsonAI-1.0.0-alpha.1-Il2cpp.zip](packages/SamsonAI-1.0.0-alpha.1-Il2cpp.zip) |
+| Alternate (Mono) | [SamsonAI-1.0.0-alpha.1-Mono.zip](packages/SamsonAI-1.0.0-alpha.1-Mono.zip) |
 
-To update, remove the previous SamsonAI DLL before installing the new one. To uninstall, remove that DLL with the game closed. Existing deals remain native quests. Other mods may still need S1API.
+To uninstall, close the game and remove the SamsonAI DLL from `Mods`. Deals you’ve already booked stay on your schedule.
 
-## Set up your assistant
+## Your first deal
 
-Open **SamsonAI** on your phone. Each save starts paused. Changes take effect immediately and persist with the game save.
+Open **SamsonAI** on the in-game phone. Each save starts paused. With the defaults, Samson accepts the customer’s price, keeps their meeting spot and tries to book **Night**.
 
-- **Meeting location** defaults to Customer's Choice. Pick a registered point to send multiple customers there. Use the wheel or page buttons to browse. A missing point leaves the request for manual review.
-- **Preferred time** defaults to Night. The game decides whether your choice is available, including next-day windows. Next available starts with the current window and cycles forward. Manual review leaves the request in Messages. The optional limit counts outstanding player deals for that window and day. A full window leaves the offer pending.
-- **Preferred markup** ranges from 0 to 100% in five-point steps. At zero, accept the original total. At 15%, a $240 offer becomes a single $276 counteroffer for the same goods. The game can decline and **remove the offer**. SamsonAI never retries a rejection.
-- **Notifications** lets you switch scheduled deals, rejections and attention alerts independently. Scheduled alerts show the customer, payment, location and time. By default, only SamsonAI alerts you about the orders it handles. Their texts stay in Messages. Turn on **Customer alerts** to hear from both. Other conversations keep their usual notifications.
+To book up to three deliveries at the basketball court after midnight, use these settings.
 
-Tap **Enable assistant** when ready. Old messages stay yours. You can watch a negotiation in Messages. Selecting a reply hands the request back to you. Pausing stops further actions, but a counter already sent can still be rejected or need manual scheduling.
+| Setting | Choose |
+| --- | --- |
+| Meeting location | Basketball court |
+| Preferred time | Late Night (midnight to 6 AM) |
+| Maximum deals per window | 3, on the Preferred time screen |
+| If unavailable | Manual review, so you can answer if Samson can’t book Late Night |
+
+If you’re flexible about timing, **Next available** checks the current window first, then moves forward. Once you hit your limit for a window, Samson leaves further requests for that slot in Messages.
+
+Tap **Enable assistant** when you’re ready. Samson only answers new requests. You can watch in Messages or tap a reply to take over.
+
+## Counteroffers
+
+**Preferred markup** applies to the whole order. At 40%, Samson counters a $385 offer with $539. If the customer agrees, Samson answers the follow-up asking when to meet. **If they decline, you lose the offer.** Pausing won’t recall a counter that’s already gone out.
+
+Leave markup at 0% to skip bargaining.
+
+## Notifications
+
+By default, Samson tells you when a deal is booked, a customer declines or you need to step in. The customer’s texts stay in Messages. Turn on **Notifications → Customer alerts** if you also want their pop-ups.
 
 ## Compatibility
 
-Designed for single-player and the multiplayer host. Joining clients schedule manually. In co-op, avoid answering the same shared request at the same time. [On My Terms](https://github.com/sxmxc/OnMyTerms) is optional for manual deals. Disable competing auto-accept mods. Tutorial, forced-location, dealer and special product requests are outside the automation path.
+Samson works in single-player and for the co-op host. Other players can still reply to the same customer, so let your crew know who’s answering. You can use [On My Terms](https://github.com/sxmxc/OnMyTerms) for manual deals. Turn off other mods that automatically answer offers.
 
-This build has undergone static inspection and local automated checks. Live gameplay, phone layout, co-op and other machines still need [playtesting](docs/testing.md).
+Samson leaves dealer orders, requests with a fixed location and special requests alone. Automation stays off during the tutorial.
 
-## Development
-
-Use .NET SDK 10, PowerShell 7, just and a local MelonLoader setup. VS Code with C# Dev Kit can open SamsonAI.sln. Copy example.build.props to ignored local.build.props. Set the loader roots and point MonoAssembliesPath at matching independent Managed references. Both roots can use one IL2CPP installation with net35 and net6 present. Keep deployment disabled.
-
-| Command | Purpose |
-| --- | --- |
-| `just` / `just setup` | List tasks / restore the pinned local compiler and prepare editor references |
-| `just build` / `just clean` | Build both runtimes / clean generated build files |
-| `just version` / `just bump minor alpha` | Read VERSION / start the next minor alpha |
-| `just package` | Rebuild, stage both DLLs and write the two distribution ZIPs |
-| `just verify` | Compare existing packages to a fresh build and run tests |
-| `just ci` | Validate existing artifacts and run tests without the game or S1Interop compiler |
-| `just release` | Verify a clean committed version, tag HEAD and atomically push branch and tag to origin |
-
-The production command is `dotnet build .\SamsonAI.csproj -c DualRuntime`. For diagnostics, set `DebugLogs = true` under `[SamsonAI]` in `UserData/MelonPreferences.cfg` with the game closed, or enable it in Mod Manager. Look for `Debug logging enabled` in `MelonLoader/Latest.log`. A new deal should log the incoming request, host receipt, decision and notification. Older threads are never replayed. See [implementation notes](docs/implementation-notes.md).
-
-Use `just bump` with major, minor or patch, optionally followed by alpha or beta. Use alpha or beta alone to advance a preview, or stable to promote it. Add a dated [changelog](CHANGELOG.md) entry, refresh and verify packages, then include the two DLLs and matching ZIPs in the release commit. Only run the release command when authorized. The [tag workflow](.github/workflows/release.yml) validates the committed distributions and publishes a checked draft. Alpha and beta are prereleases.
+[Troubleshooting](docs/testing.md#reading-the-log) · [Build from source](docs/implementation-notes.md#building-on-windows) · [Packaging and releases](docs/implementation-notes.md#packaging-and-releases) · [Changelog](CHANGELOG.md)

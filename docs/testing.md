@@ -1,43 +1,63 @@
-# SamsonAI verification
+# Testing SamsonAI
 
-## Local checks
+## Reading the log
 
-Run `just setup`, `just build`, `just package`, then `just verify`. Run `just ci` against existing artifacts without the game. The tests compile the production rules in memory, deserialize a settings fixture, inspect metadata and resources, corrupt disposable copies of packages and simulate Git and GitHub commands. No release command is needed.
+Enable **Debug Logs** in Mod Manager, or close the game and set `DebugLogs = true` under `[SamsonAI]` in `UserData/MelonPreferences.cfg`. Start the game, load your save and search `MelonLoader/Latest.log` for `[SamsonAI]`.
 
-The initial local run checked the 0.4.9f5 assemblies, generated IL2CPP sources, serialized phone layout and price selector, design-time MSBuild, both DLLs, ZIPs and tag workflow structure. Pure logic tests cannot establish Harmony dispatch, rendering, network timing or save integration.
+Look for `Debug logging enabled. Deal hooks installed = True`. Then wait for a **new** customer text. Turning logging on won’t print earlier negotiations.
 
-## Manual checks still open
+| Log entry | What to check |
+| --- | --- |
+| `Save ready` | Check for `Host = True`. The enabled flag reflects the moment the save loaded. Check the phone for the current setting. |
+| `Incoming` | Look for `Host received offer` with the same customer ID and `state = Ready`. A timeout in `Synchronizing` means Samson never got a matching copy. |
+| `Countering` | Find the next `Delivery for` line. The dialogue key tells you whether the customer accepted or declined. `mute = True` refers to the customer’s pop-up. |
+| `Schedule Deal ready` | Check for `Assigning`, then `Assigned`. Only the second confirms the quest details. |
+| `Confirmed rejection` | The customer declined and the offer cleared. Check **Rejected counters** if you didn’t get a banner. |
+| `Notification disabled` | The corresponding switch is off in **SamsonAI → Notifications**. |
+| `Sent … notification` | The game’s notification call returned. Check `HUD active` and note which screen you had open. The log can’t tell whether you saw the banner. |
 
-Use backed-up saves with ordinary customers, products listed and orders enabled. Start with IL2CPP, repeat on Mono and record game, loader, S1API and mod versions. Enable SamsonAI DebugLogs when diagnosing an unexpected result.
+For a bug report, include the log lines for one customer from `Incoming` through `Finished` if available. Include your Steam branch, mod version, whether you were hosting, and any other mods that answer customer texts.
 
-### Phone and saves
+## In-game checks
 
-- [ ] Find one legible SamsonAI icon. Open and close repeatedly. Switch apps and use Home, Escape and Back from each subpage. Check that camera, pointer and selection return to normal.
-- [ ] Inspect portrait alignment, orb layering and smooth movement in paused, active and processing states. Look for clipped labels, obscured controls and duplicate listeners. Check outcome accents and text. Confirm hidden views stop animating.
-- [ ] Test the location picker with long and duplicate names. Wheel, Previous, Next, first and last pages, selection highlight, Customer's Choice and Back all work.
-- [ ] Set future preferences even when currently unavailable. Check the markup example, bounds, cap and all alert toggles. Only the enable control should start automation.
-- [ ] Save and reload. Restart the game. Switch to a new empire through the menu and back. Confirm independent settings and no old messages being negotiated. In a disposable copy test missing data, a removed GUID, invalid markup and unknown window.
+Use a copy of a save with an unlocked customer and a product listed for sale. Start in single-player with other auto-accept mods disabled. Leave **Customer alerts** off and the three SamsonAI alerts on. Check the text thread and the quest list as well as the banner.
 
-### Orders and timing
+### Original price
 
-- [ ] Paused play preserves normal messages. Enable with outstanding offers. Confirm only new eligible requests are touched. Check tutorial, forced location, dealer, supplier, special request and scripted paths.
-- [ ] At 0% observe the original total and no counter. At 15% compare the submitted total with a manual counter. Observe both acceptance and rejection. Check native XP, replies, cleared options, no retries and no restored rejection.
-- [ ] Repeat the accepted 40% counter regression with the phone closed and while viewing Messages. A $1,230 request should get one $1,722 counter. After the customer asks when, expect a time reply, one confirmation and one quest at $1,722. Repeat while pausing or clicking Schedule Deal yourself and verify manual control.
-- [ ] Receive orders while walking, driving, working and using another app. Confirm SamsonAI never opens the phone or changes the selected conversation.
-- [ ] Try closely spaced offers, identical products, repeated offers by one NPC, replacement and expiry. Watch the conversation without choosing a response, then on separate requests manually accept, counter or reject before automation. Pause during a delayed reply. Check for duplicate messages and quests.
-- [ ] Exercise each window around the two-hour cutoff, at the exact end and just after. Cross midnight, sleep and accelerate time. Recheck after a delayed counter. Verify the actual expiry day, Next available and Manual review.
-- [ ] Set a limit of one. Check active and in-flight player deals, dealer exclusions, different days and a slot freed by completion. A full slot should leave the new request pending without a counter.
-- [ ] Check Customer's Choice, a selected point shared by several customers, and a missing point. Compare localized confirmation, quest, compass, map marker, NPC route and stand point.
-- [ ] Match customer, product, quantity, total and window to the assigned contract. Complete a delivery and verify payment and relationship progression. Miss another to verify normal consequences.
+Leave one offer unanswered before enabling SamsonAI. Set markup to 0%, enable the assistant and close the phone. The old offer should stay untouched. The next eligible request should produce one booking at the original total with no counter. Compare the location and hours in the banner and confirmation text. Check the map marker.
 
-### Notifications and compatibility
+### Accepted counter
 
-- [ ] Compare scheduled, declined and review alerts with actual outcomes. Check the fallback window, icon, sound and long names. Confirm three consecutive scheduled alerts contain only deal details. Load a previous save and check that the four alert switches retain their values. Toggle each category independently.
-- [ ] With Customer alerts off, check for one SamsonAI success banner and no customer pop-ups for the request or question. Confirm the thread remains visible. Check rejection, manual review with attention alerts off, incoming non-deal texts and unchanged client notifications. Turn Customer alerts on and verify normal game pop-ups.
-- [ ] With the phone closed, a 40% markup, Customer alerts off and Rejected counters on, observe a native decline. Expect one SamsonAI banner with both amounts ($1,722 counter on $1,230, for example), no customer banner and no contract. Opening Messages should show the rejection without a second banner. Repeat with each toggle independently changed. With DebugLogs enabled, compare the delivery and confirmed rejection entries.
-- [ ] Enable DebugLogs at startup and during play. Check for the activation line. For a fresh $385 request, check that host receipt precedes the $539 counter at 40%. After a rejection, expect one confirmed decline and one notification call. Save and reload, then advance past 600 game minutes. Verify the rejected offer stays cleared and no expiry text follows. Repeat with an accepted counter and with zero markup. Check a manual choice during host delivery is respected.
-- [ ] Test rapid notifications with the phone closed and another app visible. Check ordinary message alerts, read state and a single assistant alert per outcome.
-- [ ] Run alone, then alongside On My Terms. Manually choose a different location while another customer's deal is automated. Verify each GUID and no leftover selector state. Check vanilla and On My Terms alone as controls.
-- [ ] Run single-player, then host with a joining client. Confirm host-only controls, shared quest details, no duplicate negotiation and no broadcast of preferences. Test reconnects, disconnect during a reply and simultaneous manual handling of one offer.
-- [ ] Load on a second IL2CPP machine with independently generated wrappers. Inspect MelonLoader/Latest.log for S1IC040 and failed hooks. Repeat on Mono.
-- [ ] On a future authorized release, check the hosted workflow, exact tag, release notes, prerelease flag and both ZIPs. Local simulation does not validate hosted publication.
+Set markup to 40%. On a $1,230 offer, expect one $1,722 counter. The game decides whether to accept, so use fresh offers until you see both outcomes.
+
+When the customer asks when to meet, expect a time reply followed by one confirmation and one quest at the new price. Repeat with Messages open. Watching the conversation should work the same way as leaving the phone closed. On a separate offer, tap **Schedule Deal** yourself or pause while waiting for the question. You should keep control of the time.
+
+### Rejection followed by an expiry text
+
+Kyle and Geraldine each offered $385 and declined $539. Later, Kyle sent “Don’t worry about it.” The saved thread showed `deal_request_expired` after `deal_counteroffer_reject`. Geraldine’s original $385 offer was still active after her rejection.
+
+To check for a recurrence, use any fresh counter that the customer declines.
+
+1. Confirm `Host received offer` comes before `Countering` for that customer.
+2. Expect one SamsonAI banner with both prices, no customer pop-up and no quest. Open Messages. The rejection should be there with no reply buttons.
+3. Save, reload and advance **past ten game hours from the original request**. The rejected offer should stay closed. If another text arrives, check whether it starts a new order or expires the old one.
+
+## Timing and compatibility
+
+| Try this | Expected result |
+| --- | --- |
+| Pick Morning at 09:59, 10:00, 12:00 and 12:01 on separate offers. | Today’s window works at 09:59. At 10:00 and noon, the fallback applies. At 12:01, Morning can mean tomorrow. Check the quest date. |
+| Limit a window to one deal. Let a second order arrive while the first counter is pending. | The pending counter reserves the slot. The second order stays in Messages. Dealer jobs and tomorrow’s bookings don’t count against today. |
+| Send two customers to the same point. Then try a save with a missing point. | Both customers route to the selected spot. A missing point requires review. Check a completed delivery for normal payment and a missed one for normal consequences. |
+| Toggle each alert separately. Try a rejection, three bookings in a row and a full window. | Each result respects its switch. Customer alerts affect only the customer pop-ups for handled orders. Unrelated texts still arrive normally. |
+| Change settings, save, restart and switch empires. Open and close each phone page. | Each empire keeps its own settings. Check long names, duplicate locations, scrolling, Back and whether one tap ever fires twice. |
+| Run with On My Terms. Choose a manual location while Samson handles another customer. | Each quest keeps its own meeting point. Samson leaves the manual picker alone. |
+| Host a co-op game, then reconnect a joining player. | Only the host can enable automation. Both players see the same quest. Check client notifications and record any double replies if both players act at once. |
+
+Repeat on the alternate Mono branch and on another IL2CPP install with independently generated wrappers. Check startup for `S1IC040` and `Deal integration disabled`.
+
+## Automated checks
+
+Run `just ci` from the repository root to check the committed packages without a game installation. It checks syntax, [deal rules](../scripts/assistant-tests.csx), saved preferences, DLL metadata, embedded resources and ZIP contents. Release tests simulate Git and GitHub locally.
+
+With [local game references](implementation-notes.md#building-on-windows), `just verify` also compares the packages against a fresh build. If you’re checking for stale packages, run it **before** `just package`, which replaces them.
