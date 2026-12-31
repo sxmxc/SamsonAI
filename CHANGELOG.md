@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-31
+
+- SamsonAI now detects counteroffer rejections when the reply arrives, even if the game has already cleared the offer. With **Customer alerts** off and **Rejected counters** on, only SamsonAI announces the decline. The customer's text stays in Messages.
+
 ## [0.1.0-alpha.2] - 2026-12-31
 
 - SamsonAI now waits for the scheduling prompt after a customer accepts a counteroffer and answers with the chosen time. You can watch in Messages. Choosing a reply yourself takes over the deal.

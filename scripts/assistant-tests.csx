@@ -56,16 +56,19 @@ public static class AssistantTests
         var a = new Progress();
         var b = new Progress();
         var alerts = new Preferences();
-        Check(!a.Quiet(request, alerts), "disabled leaves alerts alone");
+        bool Deliver(Progress target, string key) => target.Delivered(key, alerts, true, false);
+        Check(!Deliver(a, request), "disabled leaves alerts alone");
         alerts.Enabled = true;
-        Check(a.Quiet(request, alerts) && !a.Quiet(question, alerts), "only mute the request initially");
+        Check(Deliver(a, request) && !Deliver(a, question), "only mute the request initially");
         alerts.CustomerAlerts = true;
-        Check(!a.Quiet(request, alerts), "customer alert opt-in");
+        Check(!Deliver(a, request), "customer alert opt-in");
         alerts.CustomerAlerts = false;
         float price = Quote(1230, 40);
         Check(price == 1722 && a.Submit(price) && !a.Submit(2411) && b.Submit(115), "simultaneous counters");
-        Check(a.Quiet(question, alerts) && b.Quiet(declined, alerts) && !a.Quiet(request, alerts) &&
-            !a.Quiet("Customer/deal_request_expired", alerts), "only mute matching counter replies");
+        Check(Deliver(a, question) && Deliver(b, declined) && !Deliver(a, request) &&
+            !Deliver(a, "Customer/deal_request_expired"), "only mute matching counter replies");
+        Check(!b.ConfirmRejection(false) && b.State == Progress.Stage.Rejected,
+            "queued rejection waits for the host to clear the offer");
         Check(!a.ScheduleReady(1230, false, false, true), "original buttons cannot schedule a counter");
         a.Reply("Customer/deal_request");
         Check(!a.ScheduleReady(1722, true, true, false), "wait for the delayed question");
@@ -79,7 +82,30 @@ public static class AssistantTests
         b.Reply(declined);
         b.Reply(question);
         Check(b.State == Progress.Stage.Rejected && !b.ScheduleReady(115, true, true, true), "rejection is terminal");
+        Check(b.ConfirmRejection(true) && !b.ConfirmRejection(true), "delivery and render report one rejection");
         Check(!b.Commit(true, true, false, false), "no acceptance after rejection");
+        var michael = new Progress();
+        michael.Submit(price);
+        Check(!michael.ConfirmRejection(true), "clearing an offer alone is not a rejection");
+        Check(!michael.Delivered(question, alerts, false, true) &&
+            !michael.Delivered(declined, alerts, false, false) && michael.State == Progress.Stage.Waiting,
+            "cleared question and replacement offer stay visible");
+        Check(michael.Delivered(declined, alerts, false, true) && michael.ConfirmRejection(true) &&
+            alerts.Allows(Outcome.Rejected), "late rejection mutes customer and alerts without rendering");
+        Check(NotificationText.Rejected("Michael", michael.Price, 1230) ==
+            "Michael declined $1722.\nOriginal offer $1230.", "Michael's counter and original price");
+        michael.Reply(declined);
+        Check(!michael.ConfirmRejection(true), "delayed bubble cannot repeat the alert");
+        foreach (bool customer in new[] { false, true })
+        foreach (bool samson in new[] { false, true })
+        {
+            var pending = new Progress();
+            pending.Submit(price);
+            var options = new Preferences { Enabled = true, CustomerAlerts = customer, Rejected = samson };
+            Check(pending.Delivered(declined, options, true, false) == !customer &&
+                pending.ConfirmRejection(true) && options.Allows(Outcome.Rejected) == samson,
+                "independent customer and assistant rejection toggles");
+        }
         Check(a.Commit(true, true, false, false) && !a.Commit(true, true, false, false), "one assignment");
         Check(!new Progress().Commit(false, true, false, false), "disabled");
         Check(!new Progress().Commit(true, false, false, false), "replaced");
@@ -88,7 +114,7 @@ public static class AssistantTests
         var paused = new Progress();
         paused.Submit(125);
         paused.Pause();
-        Check(!paused.Quiet(question, alerts), "paused counter leaves customer reply visible");
+        Check(!Deliver(paused, question), "paused counter leaves customer reply visible");
         Check(paused.ScheduleReady(125, true, true, true) && !paused.Commit(true, true, false, false), "pause persists after resume");
         var closedPhone = new Progress();
         closedPhone.Submit(1722);

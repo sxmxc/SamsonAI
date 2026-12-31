@@ -73,11 +73,24 @@ internal sealed class Progress
     private const string AcceptedKey = "Customer/deal_counteroffer_accepted";
     private const string RejectedKey = "Customer/deal_counteroffer_reject";
 
-    internal bool Quiet(string key, Preferences prefs)
+    // Delivery precedes rendering. A rejection can arrive on either side of
+    // the host clearing the offer. A replacement never belongs to this counter.
+    internal bool Delivered(string key, Preferences prefs, bool sameOffer, bool cleared)
     {
-        if (Paused || !prefs.Enabled || prefs.CustomerAlerts) return false;
-        if (State == Stage.New) return key == "Customer/deal_request";
-        return State == Stage.Waiting && (key == AcceptedKey || key == RejectedKey);
+        bool mute = !Paused && prefs.Enabled && !prefs.CustomerAlerts;
+        if (State == Stage.New) return sameOffer && key == "Customer/deal_request" && mute;
+        if (State != Stage.Waiting || askedWhen) return false;
+        if (key == AcceptedKey) return sameOffer && mute;
+        if (key != RejectedKey || !(sameOffer || cleared)) return false;
+        State = Stage.Rejected;
+        return mute;
+    }
+
+    internal bool ConfirmRejection(bool cleared)
+    {
+        if (State != Stage.Rejected || !cleared) return false;
+        State = Stage.Closed;
+        return true;
     }
 
     internal static bool Claim<T>(System.Collections.Generic.Dictionary<string, T> generated,

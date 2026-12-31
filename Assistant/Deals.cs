@@ -110,16 +110,22 @@ internal sealed class Deals
         return arg is not null && arg.Type == EResolverType.NPCDialogue ? arg.GetString(0) : "";
     }
 
-    internal static bool QuietMessage(MSGConversation conversation, Message message)
+    internal static bool Delivered(string conversationId, Message message, bool notify)
     {
-        if (!Enabled || Prefs.CustomerAlerts) return false;
+        if (!Host || string.IsNullOrEmpty(conversationId) || message.Sender != Message.ESenderType.Other) return false;
         foreach (var deal in pending.Values)
         {
-            if (deal.chat != conversation || deal.owner == null || !deal.owner.IsClientInitialized ||
-                deal.owner.OfferedContractInfo != deal.offer || !deal.progress.Quiet(DialogueKey(message), Prefs)) continue;
+            if (deal.chat.ConversationId != conversationId || deal.owner == null || !deal.owner.IsClientInitialized ||
+                deal.owner.NPC == null || deal.owner.NPC.MSGConversation != deal.chat ||
+                deal.owner.CurrentContract != null || deal.owner.AssignedDealer != null) continue;
+            var active = deal.owner.OfferedContractInfo;
+            string key = DialogueKey(message);
+            bool mute = deal.progress.Delivered(key, Prefs, active == deal.offer, active == null);
+            Core.Trace($"Delivery for {deal.id}: {key}, state = {deal.progress.State}, mute = {mute}");
+            if (!notify || !mute || !Enabled) return false;
             // notify=false also skips the inbox entry. Keep the thread available,
             // without raising an unread prompt for a deal we're already handling.
-            if (!conversation.EntryVisible) conversation.SetEntryVisibility(true);
+            if (!deal.chat.EntryVisible) deal.chat.SetEntryVisibility(true);
             deal.quiet = true;
             return true;
         }
@@ -184,11 +190,15 @@ internal sealed class Deals
             owner.CurrentContract != null || !owner.IsClientInitialized) return true;
         if (progress.State == Progress.Stage.Rejected)
         {
-            if (owner.OfferedContractInfo == null)
+            if (owner.OfferedContractInfo == offer) return false;
+            if (progress.ConfirmRejection(owner.OfferedContractInfo == null))
+            {
+                Core.Trace($"Confirmed rejection from {id} at ${progress.Price}, alert = {Prefs.Rejected}");
                 Alerts.Show(Outcome.Rejected, NotificationText.Rejected(name, progress.Price, original));
+            }
             return true;
         }
-        // Rejection clears the offer before the delayed NPC message renders.
+        // A cleared offer alone could be a cancellation. Wait for the actual reply.
         if (progress.State == Progress.Stage.Waiting && owner.OfferedContractInfo == null) return false;
         if (owner.OfferedContractInfo != offer || owner.OfferedContractTime.GetMinSum() != received ||
             Clock.GetTotalMinSum() > received + Customer.OFFER_EXPIRY_TIME_MINS ||

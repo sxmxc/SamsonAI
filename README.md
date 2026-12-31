@@ -16,8 +16,8 @@ This alpha targets Schedule I 0.4.9f5. Back up your save before testing.
 
 | Steam branch | Archive |
 | --- | --- |
-| Default · IL2CPP | [SamsonAI-0.1.0-alpha.2-Il2cpp.zip](packages/SamsonAI-0.1.0-alpha.2-Il2cpp.zip) |
-| Alternate · Mono | [SamsonAI-0.1.0-alpha.2-Mono.zip](packages/SamsonAI-0.1.0-alpha.2-Mono.zip) |
+| Default · IL2CPP | [SamsonAI-0.1.0-alpha.3-Il2cpp.zip](packages/SamsonAI-0.1.0-alpha.3-Il2cpp.zip) |
+| Alternate · Mono | [SamsonAI-0.1.0-alpha.3-Mono.zip](packages/SamsonAI-0.1.0-alpha.3-Mono.zip) |
 
 To update, remove the previous SamsonAI DLL before installing the new one. To uninstall, remove that DLL with the game closed. Existing deals remain native quests. Other mods may still need S1API.
 

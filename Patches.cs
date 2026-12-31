@@ -26,6 +26,13 @@ internal static class Patches
         }
         Hook(typeof(MSGConversation), "ResponseChosen", nameof(Chosen), true, typeof(Response), typeof(bool));
         Hook(typeof(MSGConversation), "RenderMessage", nameof(Rendered), false, typeof(Message));
+        // FishNet runs this observer body locally after writing the outbound RPC.
+        // Resolve by signature so the generated suffix isn't part of the contract.
+        var delivery = AccessTools.GetDeclaredMethods(typeof(MessagingManager)).SingleOrDefault(method =>
+            method.Name.StartsWith("RpcLogic___SendMessage_Client_", StringComparison.Ordinal) &&
+            method.GetParameters().Select(p => p.ParameterType).SequenceEqual(
+                new[] { typeof(Message), typeof(float), typeof(bool), typeof(string) }));
+        if (delivery != null) harmony.Patch(delivery, prefix: new HarmonyMethod(typeof(Patches), nameof(Delivering)));
         Hook(typeof(MSGConversation), "SendMessage", nameof(Sending), true,
             typeof(Message), typeof(float), typeof(bool), typeof(bool));
         Hook(typeof(Customer), "ExpireOffer", nameof(Expired), false);
@@ -45,14 +52,24 @@ internal static class Patches
         if (__2 && __3 && __4) Core.Guard("Checking incoming request", () => Deals.Offered(__instance, __0));
     }
 
-    // FishNet calls SendMessage again with network=false on each peer. Change
-    // only the local presentation flag, never the outbound RPC or the message.
+    private static void Delivering(Message __0, ref bool __2, string __3)
+    {
+        if (!Deals.Processing) return;
+        try
+        {
+            if (Deals.Delivered(__3, __0, __2)) __2 = false;
+        }
+        catch (Exception error) { Core.Warn("Keeping normal customer alerts", error); }
+    }
+
+    // Also cover direct local delivery or an inlined observer. Never mute an
+    // outbound RPC. Skip notifications already silenced by the observer.
     private static void Sending(MSGConversation __instance, Message __0, ref bool __2, bool __3)
     {
         if (__3 || !__2 || !Deals.Processing) return;
         try
         {
-            if (Deals.QuietMessage(__instance, __0)) __2 = false;
+            if (Deals.Delivered(__instance.ConversationId, __0, __2)) __2 = false;
         }
         catch (Exception error) { Core.Warn("Keeping normal customer alerts", error); }
     }
